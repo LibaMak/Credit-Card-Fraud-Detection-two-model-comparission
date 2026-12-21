@@ -1,0 +1,9 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+scikit-learn==1.7.2
+xgboost==3.2.0
+joblib==1.5.2
+numpy==2.2.6
+pandas==2.3.3
+gradio==5.49.1
+huggingface_hub==0.36.0

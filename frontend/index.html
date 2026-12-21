@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fraud Arena — 3D Credit Card Fraud Detection</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="page-shell">
+    <!-- 3D Arena Stage with HTML Overlay HUD -->
+    <section class="arena-section" aria-label="Fraud Arena 3D Simulation">
+      <div id="arena-container" class="arena-container">
+        <!-- Top Overlay HUD -->
+        <header class="hud-top">
+          <div class="hud-title">
+            <span class="arena-badge">ARENA</span>
+            <div>
+              <h1>Fraud Arena</h1>
+              <p class="hud-sub">The Bank Guard (Paper A) vs The Neural Sentinel (Paper B)</p>
+            </div>
+          </div>
+
+          <div class="hud-status">
+            <span id="api-badge" class="status-pill">API: initializing…</span>
+            <span id="fallback-badge" class="status-pill pill-fallback hidden">Fallback mode</span>
+          </div>
+        </header>
+
+        <!-- Split Verdict Banner -->
+        <div id="split-banner" class="split-banner hidden" role="status" aria-live="polite">
+          ⚡ <strong>Split verdict</strong> — The guards disagree on this transaction!
+        </div>
+
+        <!-- Inspect Mode Banner -->
+        <div id="inspect-banner" class="inspect-banner hidden" role="status" aria-live="polite"></div>
+
+        <!-- Heist Belt Scoreboard -->
+        <aside id="scoreboard" class="scoreboard hidden" aria-label="Heist Belt Scoreboard">
+          <div class="score-head">
+            <span>HEIST BELT</span>
+            <strong id="belt-progress">0 / 20</strong>
+          </div>
+          <div class="score-cols">
+            <div class="score-col col-a">
+              <div class="score-name">Bank Guard (A)</div>
+              <div>Caught: <strong id="score-a-tp">0</strong></div>
+              <div>Missed: <strong id="score-a-fn">0</strong></div>
+              <div>False alarms: <strong id="score-a-fp">0</strong></div>
+            </div>
+            <div class="score-col col-b">
+              <div class="score-name">Neural Sentinel (B)</div>
+              <div>Caught: <strong id="score-b-tp">0</strong></div>
+              <div>Missed: <strong id="score-b-fn">0</strong></div>
+              <div>False alarms: <strong id="score-b-fp">0</strong></div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Loading Spinner Overlay -->
+        <div id="loading-overlay" class="loading-overlay hidden" role="status" aria-live="polite">
+          <div class="spinner" aria-hidden="true"></div>
+          <span id="loading-text">Scanning transaction…</span>
+        </div>
+
+        <!-- Error Toast with Retry -->
+        <div id="error-banner" class="error-banner hidden" role="alert">
+          <span id="error-text"></span>
+          <button id="btn-retry" class="btn btn-retry" type="button">Retry</button>
+        </div>
+
+        <!-- Raycaster Hover Tooltip -->
+        <div id="arena-tooltip" class="arena-tooltip hidden" role="tooltip"></div>
+
+        <!-- Bottom Overlay Controls Dock -->
+        <div class="hud-bottom">
+          <div class="controls-bar">
+            <button id="btn-throw-fraud" class="btn btn-fraud" type="button">
+              Throw a fraud card
+            </button>
+            <button id="btn-throw-normal" class="btn btn-normal" type="button">
+              Throw a normal card
+            </button>
+            <button id="btn-toggle-paste" class="btn btn-ghost" type="button" aria-expanded="false" aria-controls="paste-drawer">
+              Paste 30 values
+            </button>
+            <button id="btn-heist-start" class="btn btn-belt" type="button">
+              Heist Belt
+            </button>
+            <button id="btn-heist-stop" class="btn btn-stop hidden" type="button">
+              Stop
+            </button>
+            <button id="btn-reset-view" class="btn btn-ghost" type="button">
+              Reset view
+            </button>
+            <button id="btn-auto-rotate" class="btn btn-ghost" type="button" aria-pressed="false">
+              Auto-rotate: Off
+            </button>
+
+            <div class="strictness-wrap">
+              <label for="strictness-slider">
+                Strictness: <strong id="strictness-value">0.50</strong>
+              </label>
+              <input
+                id="strictness-slider"
+                type="range"
+                min="0.01"
+                max="0.99"
+                step="0.01"
+                value="0.50"
+                aria-label="Decision threshold strictness from 0.01 to 0.99"
+              />
+            </div>
+          </div>
+
+          <!-- Active Card Readout -->
+          <div class="card-meta-bar">
+            <span id="card-status">Ready — throw a card or start Heist Belt to score live via the API.</span>
+            <span class="controls-hint">Drag: 360° rotate · Right-drag: pan · Scroll/pinch: zoom · Click guard: inspect · Esc: exit</span>
+          </div>
+
+          <!-- Collapsible Paste 30 Values Drawer -->
+          <div id="paste-drawer" class="paste-drawer hidden">
+            <label for="features-textarea">Paste 30 raw features <code>[Time, V1..V28, Amount]</code> (JSON array or comma-separated):</label>
+            <div class="paste-row">
+              <textarea
+                id="features-textarea"
+                rows="3"
+                spellcheck="false"
+                placeholder="[406.0, -2.312227, 1.951992, ... , 0.0]"
+              ></textarea>
+              <button id="btn-analyze" class="btn btn-primary" type="button">Analyze</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Below the Canvas: Deployed Metrics Table & Key Differences -->
+    <main class="details-shell">
+      <section class="panel-card" aria-labelledby="metrics-heading">
+        <div class="panel-head">
+          <div>
+            <h2 id="metrics-heading">Deployed Model Comparison (from <code>metrics.json</code>)</h2>
+            <p id="metrics-subtitle" class="panel-sub">Loading test-set evaluation metrics…</p>
+          </div>
+          <label class="toggle-all">
+            <input id="chk-show-all" type="checkbox" />
+            <span>Show all 21 benchmarked models</span>
+          </label>
+        </div>
+
+        <div class="table-wrap">
+          <table class="metrics-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Paper</th>
+                <th>Strategy</th>
+                <th class="num">Precision</th>
+                <th class="num">Recall</th>
+                <th class="num">F1</th>
+                <th class="num">Specificity</th>
+                <th class="num">ROC-AUC</th>
+                <th class="num">PR-AUC</th>
+                <th class="num">CPU ms</th>
+                <th class="num">GPU ms</th>
+                <th class="num">Size (MB)</th>
+              </tr>
+            </thead>
+            <tbody id="metrics-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel-card" aria-labelledby="diff-heading">
+        <div class="panel-head">
+          <div>
+            <h2 id="diff-heading">Key Differences Between Both IEEE Access Papers</h2>
+            <p class="panel-sub">
+              Citations: <strong>Jemai et al., <em>IEEE Access</em> (2024)</strong> &amp;
+              <strong>Mienye &amp; Sun, <em>IEEE Access</em> (2023)</strong> ·
+              Dataset: Kaggle ULB (<code>mlg-ulb/creditcardfraud</code>)
+            </p>
+          </div>
+        </div>
+
+        <div class="diff-grid">
+          <article class="diff-card accent-a">
+            <h3>The Bank Guard — Paper A</h3>
+            <p class="citation">Jemai et al., <em>IEEE Access</em>, 2024</p>
+            <ul>
+              <li><strong>Data handling:</strong> Tests ROS, RUS, and SMOTE strictly on training folds (never validation/test). <code>StandardScaler</code> on <code>Time</code> &amp; <code>Amount</code> only. Best validation F1 came from <strong>SMOTE</strong>.</li>
+              <li><strong>Architecture:</strong> Deployed winner is a shallow <code>RandomForestClassifier</code> (<code>n_estimators=5, max_depth=3, max_samples=0.2, max_features=0.3</code>) alongside GaussianNB and shallow XGBoost baselines.</li>
+              <li><strong>Compute cost:</strong> Trains in seconds on CPU, tiny <strong>~0.009 MB</strong> model artifact, fast CPU inference (~0.019 ms/sample batch).</li>
+              <li><strong>Strengths:</strong> Ultra-lightweight, interpretable tree splits, solid recall (<code>0.838</code>) with zero GPU needed.</li>
+              <li><strong>Limitations:</strong> Shallow depth caps precision (<code>0.212</code>) and F1 (<code>0.339</code>) at threshold <code>0.5</code> on real <code>0.173%</code> fraud prevalence.</li>
+            </ul>
+          </article>
+
+          <article class="diff-card accent-b">
+            <h3>The Neural Sentinel — Paper B</h3>
+            <p class="citation">Mienye &amp; Sun, <em>IEEE Access</em>, 2023</p>
+            <ul>
+              <li><strong>Data handling:</strong> Applies <strong>SMOTE-ENN</strong> (SMOTE + ENN noise cleaning, <code>n_neighbors=3, sampling_strategy="all"</code>) strictly to the training split (removed 332 noisy majority points: <code>198,688</code> legit / <code>199,020</code> fraud).</li>
+              <li><strong>Architecture:</strong> Reshapes 30 tabular features as a <code>(30, 1)</code> sequence feeding PyTorch <code>LSTM(64)</code> and <code>GRU(64)</code> base learners, stacked via 10-fold OOF probabilities into an <code>MLP(16,)</code> meta-learner.</li>
+              <li><strong>Compute cost:</strong> Requires CUDA for fast 10-fold × 10-epoch OOF training (~19 min on RTX 4050 for both regimes), <strong>~0.129 MB</strong> combined artifact size, ~2× slower CPU batch inference than shallow RF.</li>
+              <li><strong>Strengths:</strong> Stacking beats both individual base learners on precision &amp; F1; achieves <code>0.824</code> recall and <code>0.998</code> specificity under SMOTE-ENN (and <code>0.841</code> F1 when trained raw).</li>
+              <li><strong>Limitations:</strong> Ordering PCA features <code>V1..V28</code> as a sequence is artificial; gap vs. the paper’s reported <code>1.000</code> AUC suggests likely resampling-before-splitting leakage in the original study.</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      Fraud Arena · Built with pure Three.js v0.170.0 primitives (no external 3D assets, no build step) · Zero hard-coded predictions
+    </footer>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

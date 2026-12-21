@@ -1,0 +1,82 @@
+{
+  "paper_a": {
+    "citation": "Jemai et al., IEEE Access 2024",
+    "dataset": "European Credit Card Fraud (Kaggle mlg-ulb/creditcardfraud)",
+    "has_numeric_table": false,
+    "qualitative": {
+      "best_model": "XGBoost",
+      "worst_model": "GaussianNB",
+      "best_nb_accuracy_smote": 0.86,
+      "best_strategy": "SMOTE",
+      "worst_strategy": "Random Undersampling"
+    }
+  },
+  "paper_b": {
+    "citation": "Mienye & Sun, IEEE Access 2023",
+    "dataset": "European Credit Card Fraud (Kaggle mlg-ulb/creditcardfraud)",
+    "without_resampling": {
+      "Ensemble": {
+        "sensitivity": 0.905,
+        "specificity": 0.966,
+        "roc_auc": 0.920
+      },
+      "AdaBoost": {
+        "sensitivity": 0.775,
+        "specificity": 0.930,
+        "roc_auc": 0.810
+      },
+      "RandomForest": {
+        "sensitivity": 0.802,
+        "specificity": 0.931,
+        "roc_auc": 0.820
+      },
+      "MLP": {
+        "sensitivity": 0.729,
+        "specificity": 0.910,
+        "roc_auc": 0.770
+      },
+      "LSTM": {
+        "sensitivity": 0.771,
+        "specificity": 0.920,
+        "roc_auc": 0.810
+      },
+      "GRU": {
+        "sensitivity": 0.734,
+        "specificity": 0.915,
+        "roc_auc": 0.790
+      }
+    },
+    "with_smoteenn": {
+      "Ensemble": {
+        "sensitivity": 1.000,
+        "specificity": 0.997,
+        "roc_auc": 1.000
+      },
+      "AdaBoost": {
+        "sensitivity": 0.966,
+        "specificity": 0.984,
+        "roc_auc": 0.980
+      },
+      "RandomForest": {
+        "sensitivity": 0.945,
+        "specificity": 0.961,
+        "roc_auc": 0.940
+      },
+      "MLP": {
+        "sensitivity": 0.928,
+        "specificity": 0.952,
+        "roc_auc": 0.930
+      },
+      "LSTM": {
+        "sensitivity": 0.940,
+        "specificity": 0.971,
+        "roc_auc": 0.940
+      },
+      "GRU": {
+        "sensitivity": 0.952,
+        "specificity": 0.960,
+        "roc_auc": 0.950
+      }
+    }
+  }
+}
