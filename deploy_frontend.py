@@ -41,8 +41,8 @@ def main() -> int:
             folder_path=str(FRONTEND_DIR),
             repo_id=SPACE_ID,
             repo_type="space",
-            ignore_patterns=[".gitkeep", "*.tmp", ".DS_Store"],
-            commit_message="Deploy Three.js 3D CCFD comparison frontend",
+            ignore_patterns=[".gitkeep", "*.tmp", ".DS_Store", "assets/**"],
+            commit_message="Deploy Banque Europeenne 3D bank lobby UI (diverse humans, cash handoff, security escort, audio & voice)",
         )
     except Exception as exc:
         print("\n[deploy_frontend] ERROR from Hugging Face:", flush=True)

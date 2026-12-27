@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fraud Arena — 3D Credit Card Fraud Detection</title>
-  <link rel="stylesheet" href="./style.css" />
+  <title>Banque Européenne 3D — Fraud Detection Checkpoint</title>
+  <link rel="stylesheet" href="./style.css?v=drawerfix3" />
   <script type="importmap">
     {
       "imports": {
@@ -14,6 +15,7 @@
     }
   </script>
 </head>
+
 <body>
   <div class="page-shell">
     <!-- 3D Arena Stage with HTML Overlay HUD -->
@@ -22,46 +24,57 @@
         <!-- Top Overlay HUD -->
         <header class="hud-top">
           <div class="hud-title">
-            <span class="arena-badge">ARENA</span>
-            <div>
-              <h1>Fraud Arena</h1>
-              <p class="hud-sub">The Bank Guard (Paper A) vs The Neural Sentinel (Paper B)</p>
-            </div>
-          </div>
-
-          <div class="hud-status">
-            <span id="api-badge" class="status-pill">API: initializing…</span>
-            <span id="fallback-badge" class="status-pill pill-fallback hidden">Fallback mode</span>
+            <span class="arena-badge"><span class="live-dot"></span>LIVE</span>
+            <h1>Banque Européenne 3D</h1>
           </div>
         </header>
 
+        <!-- Subtle Click-the-Doors Hint (hidden automatically once inside) -->
+        <div id="door-hint" class="door-hint" role="status" aria-live="polite">
+          🏛 Click the brass entrance doors to step inside the bank
+        </div>
+
+        <!-- Live Verdict & Traffic Strip -->
+        <div id="verdict-strip" class="verdict-strip hidden" role="status" aria-live="polite">
+          <span id="pill-a" class="v-pill v-amber">Officer A: —</span>
+          <span id="pill-vault" class="v-pill v-vault">BANK DESK · READY</span>
+          <span id="pill-b" class="v-pill v-cyan">Analyst B: —</span>
+          <span id="pill-flight" class="v-pill v-flight">In Flight: 0</span>
+        </div>
+
         <!-- Split Verdict Banner -->
         <div id="split-banner" class="split-banner hidden" role="status" aria-live="polite">
-          ⚡ <strong>Split verdict</strong> — The guards disagree on this transaction!
+          ⚡ <strong>Split verdict</strong> — Officer Arthur &amp; Analyst Sofia disagree! Escorting to Manager Review.
         </div>
 
         <!-- Inspect Mode Banner -->
         <div id="inspect-banner" class="inspect-banner hidden" role="status" aria-live="polite"></div>
 
-        <!-- Heist Belt Scoreboard -->
-        <aside id="scoreboard" class="scoreboard hidden" aria-label="Heist Belt Scoreboard">
+        <!-- Live Intercept Monitor (Scoreboard + Scrolling Feed) -->
+        <aside id="live-feed-panel" class="live-feed-panel hidden" aria-label="Live Intercept Monitor">
           <div class="score-head">
-            <span>HEIST BELT</span>
-            <strong id="belt-progress">0 / 20</strong>
+            <span>BRANCH MONITOR</span>
+            <div class="score-head-actions">
+              <strong id="total-scanned">0 scanned</strong>
+              <button id="btn-clear-stats" class="btn-mini" type="button" title="Reset stats & feed">Reset</button>
+            </div>
           </div>
           <div class="score-cols">
             <div class="score-col col-a">
-              <div class="score-name">Bank Guard (A)</div>
+              <div class="score-name">Officer Arthur (RF)</div>
               <div>Caught: <strong id="score-a-tp">0</strong></div>
               <div>Missed: <strong id="score-a-fn">0</strong></div>
-              <div>False alarms: <strong id="score-a-fp">0</strong></div>
+              <div>False: <strong id="score-a-fp">0</strong></div>
             </div>
             <div class="score-col col-b">
-              <div class="score-name">Neural Sentinel (B)</div>
+              <div class="score-name">Analyst Sofia (DL)</div>
               <div>Caught: <strong id="score-b-tp">0</strong></div>
               <div>Missed: <strong id="score-b-fn">0</strong></div>
-              <div>False alarms: <strong id="score-b-fp">0</strong></div>
+              <div>False: <strong id="score-b-fp">0</strong></div>
             </div>
+          </div>
+          <div id="tx-feed-list" class="tx-feed-list">
+            <div class="feed-empty">Send customers inside to begin screening…</div>
           </div>
         </aside>
 
@@ -83,20 +96,28 @@
         <!-- Bottom Overlay Controls Dock -->
         <div class="hud-bottom">
           <div class="controls-bar">
-            <button id="btn-throw-fraud" class="btn btn-fraud" type="button">
-              Throw a fraud card
+            <button id="btn-view-toggle" class="btn btn-gold hidden" type="button">
+              🏛 Exterior
             </button>
-            <button id="btn-throw-normal" class="btn btn-normal" type="button">
-              Throw a normal card
+            <button id="btn-throw-fraud" class="btn btn-fraud" type="button" title="Send a fraud customer through the entrance doors to the reception desk">
+              + Fraud
             </button>
-            <button id="btn-toggle-paste" class="btn btn-ghost" type="button" aria-expanded="false" aria-controls="paste-drawer">
-              Paste 30 values
+            <button id="btn-throw-normal" class="btn btn-normal" type="button" title="Send a normal customer to receive cash from the receptionist">
+              + Normal
             </button>
-            <button id="btn-heist-start" class="btn btn-belt" type="button">
-              Heist Belt
+            <button id="btn-burst-5" class="btn btn-burst" type="button" title="Send 5 mixed customers simultaneously through the bank entrance">
+              🔥 Burst ×5
             </button>
-            <button id="btn-heist-stop" class="btn btn-stop hidden" type="button">
-              Stop
+            <button id="btn-stream-toggle" class="btn btn-belt" type="button" aria-pressed="false">
+              ⚡ Live Stream
+            </button>
+            <button id="btn-toggle-builder" class="btn btn-ghost" type="button" aria-expanded="false"
+              aria-controls="builder-drawer">
+              Custom Tx
+            </button>
+            <button id="btn-toggle-paste" class="btn btn-ghost" type="button" aria-expanded="false"
+              aria-controls="paste-drawer">
+              Batch Paste
             </button>
             <button id="btn-reset-view" class="btn btn-ghost" type="button">
               Reset view
@@ -104,41 +125,131 @@
             <button id="btn-auto-rotate" class="btn btn-ghost" type="button" aria-pressed="false">
               Auto-rotate: Off
             </button>
+            <button id="btn-sound-toggle" class="btn btn-ghost btn-toggle-on" type="button" aria-pressed="true">
+              🔊 Sound: On
+            </button>
+            <button id="btn-voice-toggle" class="btn btn-ghost btn-toggle-on" type="button" aria-pressed="true">
+              🗣 Voice: On
+            </button>
 
             <div class="strictness-wrap">
               <label for="strictness-slider">
                 Strictness: <strong id="strictness-value">0.50</strong>
               </label>
-              <input
-                id="strictness-slider"
-                type="range"
-                min="0.01"
-                max="0.99"
-                step="0.01"
-                value="0.50"
-                aria-label="Decision threshold strictness from 0.01 to 0.99"
-              />
+              <input id="strictness-slider" type="range" min="0.01" max="0.99" step="0.01" value="0.50"
+                aria-label="Decision threshold strictness from 0.01 to 0.99" />
             </div>
           </div>
 
           <!-- Active Card Readout -->
           <div class="card-meta-bar">
-            <span id="card-status">Ready — throw a card or start Heist Belt to score live via the API.</span>
-            <span class="controls-hint">Drag: 360° rotate · Right-drag: pan · Scroll/pinch: zoom · Click guard: inspect · Esc: exit</span>
+            <span id="card-status">Outside Banque Européenne — click the brass entrance doors to walk inside.</span>
+            <span class="controls-hint">Click doors: enter · Drag: 360° look · Right-drag: pan · Scroll: zoom · Click receptionist: inspect · Esc: exit</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Docked Input Drawers BELOW the 3D Bank (never cover receptionists or walking customers!) -->
+      <div class="external-drawers">
+        <!-- Collapsible Custom Transaction Builder Drawer (Option 1) -->
+        <div id="builder-drawer" class="builder-drawer hidden">
+          <div class="builder-header">
+            <span class="builder-note">
+              Build a real 30-feature transaction using <strong>Amount</strong>, <strong>Time</strong>, and the
+              <strong>top 6 PCA fraud signals</strong> (remaining 22 <code>V</code> features use real normal-class
+              medians).
+            </span>
+            <div class="builder-presets">
+              <button id="btn-preset-normal" class="btn btn-preset preset-normal" type="button">Normal</button>
+              <button id="btn-preset-borderline" class="btn btn-preset preset-border" type="button">Borderline
+                (Split)</button>
+              <button id="btn-preset-highrisk" class="btn btn-preset preset-fraud" type="button">High Risk</button>
+              <button id="btn-preset-from-card" class="btn btn-preset" type="button">Copy last card</button>
+              <button id="btn-close-builder" class="btn btn-preset btn-close-drawer" type="button" aria-label="Close Custom Tx drawer">✕ Close</button>
+            </div>
           </div>
 
-          <!-- Collapsible Paste 30 Values Drawer -->
-          <div id="paste-drawer" class="paste-drawer hidden">
-            <label for="features-textarea">Paste 30 raw features <code>[Time, V1..V28, Amount]</code> (JSON array or comma-separated):</label>
-            <div class="paste-row">
-              <textarea
-                id="features-textarea"
-                rows="3"
-                spellcheck="false"
-                placeholder="[406.0, -2.312227, 1.951992, ... , 0.0]"
-              ></textarea>
-              <button id="btn-analyze" class="btn btn-primary" type="button">Analyze</button>
+          <div class="builder-top-inputs">
+            <label class="builder-field">
+              <span>Amount ($)</span>
+              <input id="tx-amount" type="number" min="0" max="26000" step="0.01" value="45.00" />
+            </label>
+
+            <label class="builder-field builder-time-field">
+              <span>Time (0–48h): <strong id="tx-time-readout">12.0h (43,200s)</strong></span>
+              <input id="tx-time-hours" type="range" min="0" max="48" step="0.5" value="12" />
+            </label>
+
+            <button id="btn-score-custom" class="btn btn-primary" type="button">Send Customer</button>
+          </div>
+
+          <div class="builder-sliders-grid">
+            <div class="pca-slider-card">
+              <div class="pca-slider-head">
+                <label for="slider-v17">V17 <small>(|r|=0.33)</small></label>
+                <strong id="val-v17">-0.1</strong>
+              </div>
+              <input id="slider-v17" type="range" min="-16" max="3" step="0.1" value="-0.1" />
+              <div class="pca-slider-scale"><span>← Fraud anomaly</span><span>Normal ≈ 0 →</span></div>
             </div>
+
+            <div class="pca-slider-card">
+              <div class="pca-slider-head">
+                <label for="slider-v14">V14 <small>(|r|=0.30)</small></label>
+                <strong id="val-v14">0.1</strong>
+              </div>
+              <input id="slider-v14" type="range" min="-15" max="3" step="0.1" value="0.1" />
+              <div class="pca-slider-scale"><span>← Fraud anomaly</span><span>Normal ≈ 0 →</span></div>
+            </div>
+
+            <div class="pca-slider-card">
+              <div class="pca-slider-head">
+                <label for="slider-v12">V12 <small>(|r|=0.26)</small></label>
+                <strong id="val-v12">0.1</strong>
+              </div>
+              <input id="slider-v12" type="range" min="-15" max="3" step="0.1" value="0.1" />
+              <div class="pca-slider-scale"><span>← Fraud anomaly</span><span>Normal ≈ 0 →</span></div>
+            </div>
+
+            <div class="pca-slider-card">
+              <div class="pca-slider-head">
+                <label for="slider-v10">V10 <small>(|r|=0.22)</small></label>
+                <strong id="val-v10">-0.1</strong>
+              </div>
+              <input id="slider-v10" type="range" min="-15" max="3" step="0.1" value="-0.1" />
+              <div class="pca-slider-scale"><span>← Fraud anomaly</span><span>Normal ≈ 0 →</span></div>
+            </div>
+
+            <div class="pca-slider-card">
+              <div class="pca-slider-head">
+                <label for="slider-v16">V16 <small>(|r|=0.20)</small></label>
+                <strong id="val-v16">0.1</strong>
+              </div>
+              <input id="slider-v16" type="range" min="-12" max="3" step="0.1" value="0.1" />
+              <div class="pca-slider-scale"><span>← Fraud anomaly</span><span>Normal ≈ 0 →</span></div>
+            </div>
+
+            <div class="pca-slider-card">
+              <div class="pca-slider-head">
+                <label for="slider-v3">V3 <small>(|r|=0.19)</small></label>
+                <strong id="val-v3">0.2</strong>
+              </div>
+              <input id="slider-v3" type="range" min="-16" max="3" step="0.1" value="0.2" />
+              <div class="pca-slider-scale"><span>← Fraud anomaly</span><span>Normal ≈ 0 →</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Collapsible Batch / List Input Drawer -->
+        <div id="paste-drawer" class="paste-drawer hidden">
+          <div class="paste-header">
+            <label for="features-textarea">Enter <strong>list format</strong> of 30 raw values <code>[Time, V1..V28, Amount]</code> — single <code>[...]</code>, multiple <code>[...]</code> lines, <code>[[...], [...]]</code>, tuples <code>(...)</code>, vertical list (30 lines), or <code>FRAUD 1: [...]</code>:</label>
+            <button id="btn-close-paste" class="btn btn-preset btn-close-drawer" type="button" aria-label="Close Batch Paste drawer">✕ Close</button>
+          </div>
+          <div class="paste-row">
+            <textarea id="features-textarea" rows="3" spellcheck="false"
+              placeholder="[56428, -5.4588, ..., 23.73]&#10;[41253, 0.0776, ..., 246.65]&#10;or FRAUD 1: [56428, ..., 23.73]"></textarea>
+            <button id="btn-analyze" class="btn btn-primary" type="button">Launch Batch</button>
           </div>
         </div>
       </div>
@@ -150,7 +261,6 @@
         <div class="panel-head">
           <div>
             <h2 id="metrics-heading">Deployed Model Comparison (from <code>metrics.json</code>)</h2>
-            <p id="metrics-subtitle" class="panel-sub">Loading test-set evaluation metrics…</p>
           </div>
           <label class="toggle-all">
             <input id="chk-show-all" type="checkbox" />
@@ -198,11 +308,18 @@
             <h3>The Bank Guard — Paper A</h3>
             <p class="citation">Jemai et al., <em>IEEE Access</em>, 2024</p>
             <ul>
-              <li><strong>Data handling:</strong> Tests ROS, RUS, and SMOTE strictly on training folds (never validation/test). <code>StandardScaler</code> on <code>Time</code> &amp; <code>Amount</code> only. Best validation F1 came from <strong>SMOTE</strong>.</li>
-              <li><strong>Architecture:</strong> Deployed winner is a shallow <code>RandomForestClassifier</code> (<code>n_estimators=5, max_depth=3, max_samples=0.2, max_features=0.3</code>) alongside GaussianNB and shallow XGBoost baselines.</li>
-              <li><strong>Compute cost:</strong> Trains in seconds on CPU, tiny <strong>~0.009 MB</strong> model artifact, fast CPU inference (~0.019 ms/sample batch).</li>
-              <li><strong>Strengths:</strong> Ultra-lightweight, interpretable tree splits, solid recall (<code>0.838</code>) with zero GPU needed.</li>
-              <li><strong>Limitations:</strong> Shallow depth caps precision (<code>0.212</code>) and F1 (<code>0.339</code>) at threshold <code>0.5</code> on real <code>0.173%</code> fraud prevalence.</li>
+              <li><strong>Data handling:</strong> Tests ROS, RUS, and SMOTE strictly on training folds (never
+                validation/test). <code>StandardScaler</code> on <code>Time</code> &amp; <code>Amount</code> only. Best
+                validation F1 came from <strong>SMOTE</strong>.</li>
+              <li><strong>Architecture:</strong> Deployed winner is a shallow <code>RandomForestClassifier</code>
+                (<code>n_estimators=5, max_depth=3, max_samples=0.2, max_features=0.3</code>) alongside GaussianNB and
+                shallow XGBoost baselines.</li>
+              <li><strong>Compute cost:</strong> Trains in seconds on CPU, tiny <strong>~0.009 MB</strong> model
+                artifact, fast CPU inference (~0.019 ms/sample batch).</li>
+              <li><strong>Strengths:</strong> Ultra-lightweight, interpretable tree splits, solid recall
+                (<code>0.838</code>) with zero GPU needed.</li>
+              <li><strong>Limitations:</strong> Shallow depth caps precision (<code>0.212</code>) and F1
+                (<code>0.339</code>) at threshold <code>0.5</code> on real <code>0.173%</code> fraud prevalence.</li>
             </ul>
           </article>
 
@@ -210,11 +327,23 @@
             <h3>The Neural Sentinel — Paper B</h3>
             <p class="citation">Mienye &amp; Sun, <em>IEEE Access</em>, 2023</p>
             <ul>
-              <li><strong>Data handling:</strong> Applies <strong>SMOTE-ENN</strong> (SMOTE + ENN noise cleaning, <code>n_neighbors=3, sampling_strategy="all"</code>) strictly to the training split (removed 332 noisy majority points: <code>198,688</code> legit / <code>199,020</code> fraud).</li>
-              <li><strong>Architecture:</strong> Reshapes 30 tabular features as a <code>(30, 1)</code> sequence feeding PyTorch <code>LSTM(64)</code> and <code>GRU(64)</code> base learners, stacked via 10-fold OOF probabilities into an <code>MLP(16,)</code> meta-learner.</li>
-              <li><strong>Compute cost:</strong> Requires CUDA for fast 10-fold × 10-epoch OOF training (~19 min on RTX 4050 for both regimes), <strong>~0.129 MB</strong> combined artifact size, ~2× slower CPU batch inference than shallow RF.</li>
-              <li><strong>Strengths:</strong> Stacking beats both individual base learners on precision &amp; F1; achieves <code>0.824</code> recall and <code>0.998</code> specificity under SMOTE-ENN (and <code>0.841</code> F1 when trained raw).</li>
-              <li><strong>Limitations:</strong> Ordering PCA features <code>V1..V28</code> as a sequence is artificial; gap vs. the paper’s reported <code>1.000</code> AUC suggests likely resampling-before-splitting leakage in the original study.</li>
+              <li><strong>Data handling:</strong> Applies <strong>SMOTE-ENN</strong> (SMOTE + ENN noise cleaning,
+                <code>n_neighbors=3, sampling_strategy="all"</code>) strictly to the training split (removed 332 noisy
+                majority points: <code>198,688</code> legit / <code>199,020</code> fraud).
+              </li>
+              <li><strong>Architecture:</strong> Reshapes 30 tabular features as a <code>(30, 1)</code> sequence feeding
+                PyTorch <code>LSTM(64)</code> and <code>GRU(64)</code> base learners, stacked via 10-fold OOF
+                probabilities into an <code>MLP(16,)</code> meta-learner.</li>
+              <li><strong>Compute cost:</strong> Requires CUDA for fast 10-fold × 10-epoch OOF training (~19 min on RTX
+                4050 for both regimes), <strong>~0.129 MB</strong> combined artifact size, ~2× slower CPU batch
+                inference than shallow RF.</li>
+              <li><strong>Strengths:</strong> Stacking beats both individual base learners on precision &amp; F1;
+                achieves <code>0.824</code> recall and <code>0.998</code> specificity under SMOTE-ENN (and
+                <code>0.841</code> F1 when trained raw).
+              </li>
+              <li><strong>Limitations:</strong> Ordering PCA features <code>V1..V28</code> as a sequence is artificial;
+                gap vs. the paper’s reported <code>1.000</code> AUC suggests likely resampling-before-splitting leakage
+                in the original study.</li>
             </ul>
           </article>
         </div>
@@ -222,10 +351,11 @@
     </main>
 
     <footer class="footer">
-      Fraud Arena · Built with pure Three.js v0.170.0 primitives (no external 3D assets, no build step) · Zero hard-coded predictions
+      Banque Européenne 3D · Credit Card Fraud Detection Comparison
     </footer>
   </div>
 
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=cleanhdr5"></script>
 </body>
+
 </html>
