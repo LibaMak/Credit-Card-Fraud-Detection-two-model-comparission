@@ -928,6 +928,40 @@ textarea:focus-visible {
   font-size: 0.8rem;
 }
 
+.time-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.time-picker-row select,
+.time-picker-row input[type="number"] {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+  background: rgba(2, 6, 15, 0.9);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+}
+
+.time-picker-row select:focus-visible,
+.time-picker-row input[type="number"]:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 1px;
+}
+
+.time-picker-row input[type="number"] {
+  width: 58px;
+  text-align: center;
+}
+
+.time-colon {
+  font-weight: 800;
+  color: var(--amber);
+  font-size: 0.95rem;
+}
+
 .builder-time-field {
   flex: 1;
   min-width: 190px;

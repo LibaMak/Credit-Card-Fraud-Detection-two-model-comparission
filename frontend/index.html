@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Banque Européenne 3D — Fraud Detection Checkpoint</title>
-  <link rel="stylesheet" href="./style.css?v=drawerfix3" />
+  <link rel="stylesheet" href="./style.css?v=clock6" />
   <script type="importmap">
     {
       "imports": {
@@ -164,7 +164,7 @@
               <button id="btn-preset-borderline" class="btn btn-preset preset-border" type="button">Borderline
                 (Split)</button>
               <button id="btn-preset-highrisk" class="btn btn-preset preset-fraud" type="button">High Risk</button>
-              <button id="btn-preset-from-card" class="btn btn-preset" type="button">Copy last card</button>
+              <button id="btn-preset-from-card" class="btn btn-preset" type="button">Copy last customer</button>
               <button id="btn-close-builder" class="btn btn-preset btn-close-drawer" type="button" aria-label="Close Custom Tx drawer">✕ Close</button>
             </div>
           </div>
@@ -175,10 +175,35 @@
               <input id="tx-amount" type="number" min="0" max="26000" step="0.01" value="45.00" />
             </label>
 
-            <label class="builder-field builder-time-field">
-              <span>Time (0–48h): <strong id="tx-time-readout">12.0h (43,200s)</strong></span>
-              <input id="tx-time-hours" type="range" min="0" max="48" step="0.5" value="12" />
-            </label>
+            <div class="builder-field builder-time-field">
+              <span>Time: <strong id="tx-time-readout">Day 1 · 12:00 PM (43,200s)</strong></span>
+              <div class="time-picker-row">
+                <select id="tx-day" aria-label="Transaction day">
+                  <option value="1" selected>Day 1</option>
+                  <option value="2">Day 2</option>
+                </select>
+                <select id="tx-hour" aria-label="Hour">
+                  <option value="12" selected>12</option>
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                  <option value="6">6</option>
+                  <option value="7">7</option>
+                  <option value="8">8</option>
+                  <option value="9">9</option>
+                  <option value="10">10</option>
+                  <option value="11">11</option>
+                </select>
+                <span class="time-colon">:</span>
+                <input id="tx-minute" type="number" min="0" max="59" step="1" value="00" aria-label="Minute" />
+                <select id="tx-ampm" aria-label="AM or PM">
+                  <option value="AM">AM</option>
+                  <option value="PM" selected>PM</option>
+                </select>
+              </div>
+            </div>
 
             <button id="btn-score-custom" class="btn btn-primary" type="button">Send Customer</button>
           </div>
@@ -355,7 +380,7 @@
     </footer>
   </div>
 
-  <script type="module" src="./app.js?v=cleanhdr5"></script>
+  <script type="module" src="./app.js?v=clock6"></script>
 </body>
 
 </html>

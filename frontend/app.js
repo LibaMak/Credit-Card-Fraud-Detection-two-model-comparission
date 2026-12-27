@@ -125,7 +125,10 @@ const btnPresetBorderline = document.getElementById("btn-preset-borderline");
 const btnPresetHighRisk = document.getElementById("btn-preset-highrisk");
 const btnPresetFromCard = document.getElementById("btn-preset-from-card");
 const txAmountInput = document.getElementById("tx-amount");
-const txTimeHoursInput = document.getElementById("tx-time-hours");
+const txDaySelect = document.getElementById("tx-day");
+const txHourSelect = document.getElementById("tx-hour");
+const txMinuteInput = document.getElementById("tx-minute");
+const txAmPmSelect = document.getElementById("tx-ampm");
 const txTimeReadout = document.getElementById("tx-time-readout");
 const btnScoreCustom = document.getElementById("btn-score-custom");
 const btnTogglePaste = document.getElementById("btn-toggle-paste");
@@ -186,6 +189,8 @@ const appState = {
   lastVoiceRole: null,
   lastStepSoundAt: 0,
   lastClockSec: -1,
+  clockOverrideSec: null,
+  clockLastDrawnKey: "",
   wasEntranceOpen: false,
   wasDetentionOpen: false,
   wasReviewOpen: false,
@@ -212,7 +217,7 @@ let useComposer = false;
 let doorLeftPivot, doorRightPivot, doorHandleMats = [], entranceHitbox;
 let detentionDoorPivot, reviewDoorPivot;
 let statusSignCanvas, statusSignCtx, statusSignTex;
-let clockHourHand, clockMinuteHand;
+let digitalClockCanvas, digitalClockCtx, digitalClockTex;
 let alarmBeacons = [], panicBtnMat, counterShieldGroup, counterShieldMat;
 let monitorA, monitorB, splitSparks;
 const lobbyLabels = [];
@@ -1266,26 +1271,31 @@ function buildBankLobby() {
     pil.position.set(px, 3.6, REAR_WALL_Z + 0.32); lobby.add(pil);
   }
 
-  // Classic European Brass Wall Clock on rear center wall
+  // Brass-Framed 3D Digital Wall Clock (syncs live with transaction/bank time + AM/PM)
   const clockGroup = new THREE.Group();
   clockGroup.position.set(0.125, 4.95, REAR_WALL_Z + 0.34);
-  const clockRim = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.065, 14, 40), brassMat);
-  clockGroup.add(clockRim);
-  const clockFace = new THREE.Mesh(new THREE.CircleGeometry(0.68, 36), new THREE.MeshBasicMaterial({ color: "#fdfbf4" }));
-  clockFace.position.z = 0.01; clockGroup.add(clockFace);
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const tick = new THREE.Mesh(new THREE.BoxGeometry(0.03, i % 3 === 0 ? 0.14 : 0.08, 0.02), new THREE.MeshBasicMaterial({ color: "#1e293b" }));
-    tick.position.set(Math.sin(a) * 0.54, Math.cos(a) * 0.54, 0.025);
-    tick.rotation.z = -a;
-    clockGroup.add(tick);
-  }
-  clockHourHand = new THREE.Group(); clockHourHand.position.z = 0.04;
-  const hh = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.36, 0.02), new THREE.MeshBasicMaterial({ color: "#0f172a" }));
-  hh.position.y = 0.15; clockHourHand.add(hh); clockGroup.add(clockHourHand);
-  clockMinuteHand = new THREE.Group(); clockMinuteHand.position.z = 0.05;
-  const mh = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.50, 0.02), new THREE.MeshBasicMaterial({ color: "#0f172a" }));
-  mh.position.y = 0.22; clockMinuteHand.add(mh); clockGroup.add(clockMinuteHand);
+  const clockCase = new THREE.Mesh(new THREE.BoxGeometry(3.35, 1.08, 0.16), brassMat);
+  clockGroup.add(clockCase);
+  const clockBezel = new THREE.Mesh(
+    new THREE.BoxGeometry(3.20, 0.94, 0.18),
+    new THREE.MeshStandardMaterial({ color: "#0b1120", roughness: 0.4, metalness: 0.2 })
+  );
+  clockGroup.add(clockBezel);
+
+  digitalClockCanvas = document.createElement("canvas");
+  digitalClockCanvas.width = 768;
+  digitalClockCanvas.height = 220;
+  digitalClockCtx = digitalClockCanvas.getContext("2d");
+  digitalClockTex = new THREE.CanvasTexture(digitalClockCanvas);
+  digitalClockTex.colorSpace = THREE.SRGBColorSpace;
+  drawDigitalClock("12", "00", "PM", "LIVE BANK TIME", true);
+
+  const clockScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.10, 0.84),
+    new THREE.MeshBasicMaterial({ map: digitalClockTex })
+  );
+  clockScreen.position.z = 0.095;
+  clockGroup.add(clockScreen);
   lobby.add(clockGroup);
 
   // Elegant Bank Desk Status Board (replaces Vault sign)
@@ -2232,6 +2242,11 @@ function spawnCustomerTransaction(cardObj, explicitLane = null) {
   if (!appState.inLobby) enterBankLobby();
   clearError();
   appState.lastCard = cardObj;
+  const txSec = Number(cardObj.time ?? (cardObj.features && cardObj.features[0]));
+  if (Number.isFinite(txSec)) {
+    appState.clockOverrideSec = txSec;
+    appState.clockLastDrawnKey = "";
+  }
 
   const laneIdx = appState.nextLane++;
   const lane = explicitLane !== null ? explicitLane % LANE_X.length : laneIdx % LANE_X.length;
@@ -2545,9 +2560,95 @@ async function loadMetrics() {
   } catch (err) { showError(`Could not load metrics.json: ${err.message}`); }
 }
 
-function syncBuilderReadouts() {
-  const h = Number(txTimeHoursInput.value);
-  txTimeReadout.textContent = `${h.toFixed(1)}h (${Math.round(h * 3600).toLocaleString()}s)`;
+function formatDatasetTime(totalSec) {
+  const sec = Math.max(0, Math.min(172792, Math.round(Number(totalSec) || 0)));
+  const day = sec >= 86400 ? 2 : 1;
+  const daySec = sec % 86400;
+  const h24 = Math.floor(daySec / 3600);
+  const m = Math.floor((daySec % 3600) / 60);
+  const ampm = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 || 12;
+  return { day, h12, m, ampm, hh: String(h12).padStart(2, "0"), mm: String(m).padStart(2, "0"), sec };
+}
+
+function getBuilderTimeSeconds() {
+  const day = Number(txDaySelect.value) === 2 ? 2 : 1;
+  let h12 = Number(txHourSelect.value);
+  if (!Number.isFinite(h12) || h12 < 1 || h12 > 12) h12 = 12;
+  let m = Math.round(Number(txMinuteInput.value));
+  if (!Number.isFinite(m)) m = 0;
+  m = Math.max(0, Math.min(59, m));
+  const ampm = txAmPmSelect.value === "PM" ? "PM" : "AM";
+  let h24 = h12 % 12;
+  if (ampm === "PM") h24 += 12;
+  return Math.min(172792, (day - 1) * 86400 + h24 * 3600 + m * 60);
+}
+
+function setBuilderTimeFromSeconds(sec) {
+  const ft = formatDatasetTime(sec);
+  txDaySelect.value = String(ft.day);
+  txHourSelect.value = String(ft.h12);
+  txMinuteInput.value = ft.mm;
+  txAmPmSelect.value = ft.ampm;
+}
+
+function drawDigitalClock(hh, mm, ampm, subText = "LIVE BANK TIME", showColon = true) {
+  if (!digitalClockCtx || !digitalClockCanvas) return;
+  const ctx = digitalClockCtx, w = digitalClockCanvas.width, h = digitalClockCanvas.height;
+  ctx.fillStyle = "#080f1d";
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "#d4af37";
+  ctx.lineWidth = 8;
+  ctx.strokeRect(6, 6, w - 12, h - 12);
+
+  // Subtle LED glow time readout
+  ctx.save();
+  ctx.fillStyle = "#fde68a";
+  ctx.shadowColor = "rgba(245, 158, 11, 0.55)";
+  ctx.shadowBlur = 16;
+  ctx.font = "800 104px ui-monospace, Consolas, monospace";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  ctx.fillText(hh, 285, 102);
+  ctx.textAlign = "center";
+  ctx.globalAlpha = showColon ? 1 : 0.25;
+  ctx.fillText(":", 322, 97);
+  ctx.globalAlpha = 1;
+  ctx.textAlign = "left";
+  ctx.fillText(mm, 360, 102);
+  ctx.restore();
+
+  // Distinct AM / PM pill badge
+  const isPM = ampm === "PM";
+  ctx.fillStyle = isPM ? "rgba(245, 158, 11, 0.24)" : "rgba(56, 189, 248, 0.22)";
+  ctx.strokeStyle = isPM ? "#f59e0b" : "#38bdf8";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect(548, 60, 146, 78, 16);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = isPM ? "#fde68a" : "#bae6fd";
+  ctx.font = "900 46px ui-monospace, Consolas, monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(ampm, 621, 100);
+
+  // Subtitle strip
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "700 26px Inter, Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(subText, w / 2, 178);
+  digitalClockTex.needsUpdate = true;
+}
+
+function syncBuilderReadouts(updateWallClock = false) {
+  const sec = getBuilderTimeSeconds();
+  const ft = formatDatasetTime(sec);
+  txTimeReadout.textContent = `Day ${ft.day} · ${ft.h12}:${ft.mm} ${ft.ampm} (${sec.toLocaleString()}s)`;
+  if (updateWallClock) {
+    appState.clockOverrideSec = sec;
+    appState.clockLastDrawnKey = "";
+  }
   for (const item of TOP_PCA_SLIDERS) {
     const sl = document.getElementById(item.sliderId), ro = document.getElementById(item.valueId);
     if (sl && ro) ro.textContent = Number(sl.value).toFixed(1);
@@ -2556,7 +2657,7 @@ function syncBuilderReadouts() {
 function buildFeaturesFromBuilder() {
   const amount = Number(txAmountInput.value);
   if (!Number.isFinite(amount) || amount < 0 || amount > 26000) throw new Error("Enter a valid Amount between $0 and $26,000.");
-  const timeSec = Math.round(Number(txTimeHoursInput.value) * 3600);
+  const timeSec = getBuilderTimeSeconds();
   const vVals = [...appState.builderBaseV];
   for (const item of TOP_PCA_SLIDERS) {
     const sl = document.getElementById(item.sliderId);
@@ -2575,24 +2676,25 @@ function fireBuilderTransaction(tag = "custom_tx") {
 function applyBuilderPreset(key) {
   const p = BUILDER_PRESETS[key]; if (!p) return;
   appState.builderBaseV = [...NORMAL_MEDIAN_V1_28];
-  txAmountInput.value = p.amount.toFixed(2); txTimeHoursInput.value = String(p.hours);
+  txAmountInput.value = p.amount.toFixed(2);
+  setBuilderTimeFromSeconds(p.hours * 3600);
   for (const item of TOP_PCA_SLIDERS) {
     const sl = document.getElementById(item.sliderId);
     if (sl && p.v[item.idx] !== undefined) sl.value = String(p.v[item.idx]);
   }
-  syncBuilderReadouts(); fireBuilderTransaction(p.tag);
+  syncBuilderReadouts(true); fireBuilderTransaction(p.tag);
 }
 function copyLastCardToBuilder() {
-  if (!appState.lastCard || !Array.isArray(appState.lastCard.features)) { showError("Send a customer first, then click 'Copy last card'."); return; }
+  if (!appState.lastCard || !Array.isArray(appState.lastCard.features)) { showError("Send a customer first, then click 'Copy last customer'."); return; }
   const f = appState.lastCard.features;
   appState.builderBaseV = f.slice(1, 29).map(Number);
   txAmountInput.value = Math.max(0, Math.min(26000, Number(f[29]))).toFixed(2);
-  txTimeHoursInput.value = String(Math.max(0, Math.min(48, Number(f[0]) / 3600)).toFixed(1));
+  setBuilderTimeFromSeconds(Number(f[0]));
   for (const item of TOP_PCA_SLIDERS) {
     const sl = document.getElementById(item.sliderId);
     if (sl) sl.value = Math.max(Number(sl.min), Math.min(Number(sl.max), Number(f[item.idx]))).toFixed(1);
   }
-  syncBuilderReadouts(); clearError();
+  syncBuilderReadouts(true); clearError();
 }
 
 // =============================================================================
@@ -2676,18 +2778,33 @@ function animate(now) {
   const dt = Math.min((now - prevTime) / 1000, 0.06);
   prevTime = now;
 
-  // Live gentle European clock hands + subtle wooden tick-tock
-  if (clockHourHand && clockMinuteHand) {
+  // Digital 3D Bank Wall Clock (syncs to active transaction time + AM/PM, or live local clock)
+  if (digitalClockCtx) {
     const d = new Date();
     const sec = d.getSeconds();
     if (sec !== appState.lastClockSec) {
       appState.lastClockSec = sec;
       playClockTick(sec % 2 === 1);
     }
-    const mins = d.getMinutes() + sec / 60;
-    const hrs = (d.getHours() % 12) + mins / 60;
-    clockMinuteHand.rotation.z = -(mins / 60) * Math.PI * 2;
-    clockHourHand.rotation.z = -(hrs / 12) * Math.PI * 2;
+    const showColon = sec % 2 === 0;
+    if (appState.clockOverrideSec !== null) {
+      const ft = formatDatasetTime(appState.clockOverrideSec);
+      const key = `tx:${ft.day}:${ft.hh}:${ft.mm}:${ft.ampm}:${showColon}`;
+      if (key !== appState.clockLastDrawnKey) {
+        appState.clockLastDrawnKey = key;
+        drawDigitalClock(ft.hh, ft.mm, ft.ampm, `DAY ${ft.day} · TRANSACTION TIME`, showColon);
+      }
+    } else {
+      const h24 = d.getHours();
+      const ampm = h24 >= 12 ? "PM" : "AM";
+      const hh = String(h24 % 12 || 12).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      const key = `live:${hh}:${mm}:${ampm}:${showColon}`;
+      if (key !== appState.clockLastDrawnKey) {
+        appState.clockLastDrawnKey = key;
+        drawDigitalClock(hh, mm, ampm, "LIVE BANK TIME", showColon);
+      }
+    }
   }
 
   // Seated receptionists breathing / typing / cash-handoff animations
@@ -3076,12 +3193,15 @@ function bindUI() {
   btnPresetHighRisk.addEventListener("click", () => applyBuilderPreset("highrisk"));
   btnPresetFromCard.addEventListener("click", copyLastCardToBuilder);
   btnScoreCustom.addEventListener("click", () => fireBuilderTransaction("custom_tx"));
-  txTimeHoursInput.addEventListener("input", syncBuilderReadouts);
+  for (const el of [txDaySelect, txHourSelect, txMinuteInput, txAmPmSelect]) {
+    el.addEventListener("input", () => syncBuilderReadouts(true));
+    el.addEventListener("change", () => syncBuilderReadouts(true));
+  }
   for (const item of TOP_PCA_SLIDERS) {
     const sl = document.getElementById(item.sliderId);
-    if (sl) sl.addEventListener("input", syncBuilderReadouts);
+    if (sl) sl.addEventListener("input", () => syncBuilderReadouts(false));
   }
-  syncBuilderReadouts();
+  syncBuilderReadouts(false);
 
   btnAnalyze.addEventListener("click", () => {
     unlockAudio(); clearError();
