@@ -86,8 +86,8 @@ const TOP_PCA_SLIDERS = [
 
 const BUILDER_PRESETS = {
   normal: { tag: "preset_normal", amount: 45.0, hours: 12.0, v: { 17: -0.06, 14: 0.05, 12: 0.14, 10: -0.09, 16: 0.07, 3: 0.18 } },
-  borderline: { tag: "preset_borderline", amount: 220.0, hours: 24.0, v: { 17: -2.2, 14: -3.2, 12: -2.4, 10: -1.8, 16: -1.5, 3: -2.0 } },
-  highrisk: { tag: "preset_highrisk", amount: 480.0, hours: 36.0, v: { 17: -5.6, 14: -6.7, 12: -5.7, 10: -4.7, 16: -3.6, 3: -5.3 } },
+  borderline: { tag: "preset_borderline", amount: 220.0, hours: 2.0, v: { 17: -2.2, 14: -3.2, 12: -2.4, 10: -1.8, 16: -1.5, 3: -2.0 } },
+  highrisk: { tag: "preset_highrisk", amount: 480.0, hours: 3.5, v: { 17: -5.6, 14: -6.7, 12: -5.7, 10: -4.7, 16: -3.6, 3: -5.3 } },
 };
 
 const prefersReducedMotion =
@@ -125,7 +125,6 @@ const btnPresetBorderline = document.getElementById("btn-preset-borderline");
 const btnPresetHighRisk = document.getElementById("btn-preset-highrisk");
 const btnPresetFromCard = document.getElementById("btn-preset-from-card");
 const txAmountInput = document.getElementById("tx-amount");
-const txDaySelect = document.getElementById("tx-day");
 const txHourSelect = document.getElementById("tx-hour");
 const txMinuteInput = document.getElementById("tx-minute");
 const txAmPmSelect = document.getElementById("tx-ampm");
@@ -2565,18 +2564,16 @@ async function loadMetrics() {
 }
 
 function formatDatasetTime(totalSec) {
-  const sec = Math.max(0, Math.min(172792, Math.round(Number(totalSec) || 0)));
-  const day = sec >= 86400 ? 2 : 1;
-  const daySec = sec % 86400;
+  const sec = Math.max(0, Math.round(Number(totalSec) || 0));
+  const daySec = ((sec % 86400) + 86400) % 86400;
   const h24 = Math.floor(daySec / 3600);
   const m = Math.floor((daySec % 3600) / 60);
   const ampm = h24 >= 12 ? "PM" : "AM";
   const h12 = h24 % 12 || 12;
-  return { day, h12, m, ampm, hh: String(h12).padStart(2, "0"), mm: String(m).padStart(2, "0"), sec };
+  return { h12, m, ampm, hh: String(h12).padStart(2, "0"), mm: String(m).padStart(2, "0"), sec: daySec };
 }
 
 function getBuilderTimeSeconds() {
-  const day = Number(txDaySelect.value) === 2 ? 2 : 1;
   let h12 = Number(txHourSelect.value);
   if (!Number.isFinite(h12) || h12 < 1 || h12 > 12) h12 = 12;
   let m = Math.round(Number(txMinuteInput.value));
@@ -2585,12 +2582,11 @@ function getBuilderTimeSeconds() {
   const ampm = txAmPmSelect.value === "PM" ? "PM" : "AM";
   let h24 = h12 % 12;
   if (ampm === "PM") h24 += 12;
-  return Math.min(172792, (day - 1) * 86400 + h24 * 3600 + m * 60);
+  return h24 * 3600 + m * 60;
 }
 
 function setBuilderTimeFromSeconds(sec) {
   const ft = formatDatasetTime(sec);
-  txDaySelect.value = String(ft.day);
   txHourSelect.value = String(ft.h12);
   txMinuteInput.value = ft.mm;
   txAmPmSelect.value = ft.ampm;
@@ -2648,7 +2644,7 @@ function drawDigitalClock(hh, mm, ampm, subText = "LIVE BANK TIME", showColon = 
 function syncBuilderReadouts(updateWallClock = false) {
   const sec = getBuilderTimeSeconds();
   const ft = formatDatasetTime(sec);
-  txTimeReadout.textContent = `Day ${ft.day} · ${ft.h12}:${ft.mm} ${ft.ampm} (${sec.toLocaleString()}s)`;
+  txTimeReadout.textContent = `${ft.h12}:${ft.mm} ${ft.ampm} (${sec.toLocaleString()}s)`;
   if (updateWallClock) {
     appState.clockOverrideSec = sec;
     appState.clockLastDrawnKey = "";
@@ -2793,10 +2789,10 @@ function animate(now) {
     const showColon = sec % 2 === 0;
     if (appState.clockOverrideSec !== null) {
       const ft = formatDatasetTime(appState.clockOverrideSec);
-      const key = `tx:${ft.day}:${ft.hh}:${ft.mm}:${ft.ampm}:${showColon}`;
+      const key = `tx:${ft.hh}:${ft.mm}:${ft.ampm}:${showColon}`;
       if (key !== appState.clockLastDrawnKey) {
         appState.clockLastDrawnKey = key;
-        drawDigitalClock(ft.hh, ft.mm, ft.ampm, `DAY ${ft.day} · TRANSACTION TIME`, showColon);
+        drawDigitalClock(ft.hh, ft.mm, ft.ampm, "TRANSACTION TIME", showColon);
       }
     } else {
       const h24 = d.getHours();
@@ -3206,7 +3202,7 @@ function bindUI() {
   btnPresetHighRisk.addEventListener("click", () => applyBuilderPreset("highrisk"));
   btnPresetFromCard.addEventListener("click", copyLastCardToBuilder);
   btnScoreCustom.addEventListener("click", () => fireBuilderTransaction("custom_tx"));
-  for (const el of [txDaySelect, txHourSelect, txMinuteInput, txAmPmSelect]) {
+  for (const el of [txHourSelect, txMinuteInput, txAmPmSelect]) {
     el.addEventListener("input", () => syncBuilderReadouts(true));
     el.addEventListener("change", () => syncBuilderReadouts(true));
   }
