@@ -36,15 +36,15 @@
 
         <!-- Live Verdict & Traffic Strip -->
         <div id="verdict-strip" class="verdict-strip hidden" role="status" aria-live="polite">
-          <span id="pill-a" class="v-pill v-amber">Officer A: —</span>
+          <span id="pill-a" class="v-pill v-amber">Paper A (RF): —</span>
           <span id="pill-vault" class="v-pill v-vault">BANK DESK · READY</span>
-          <span id="pill-b" class="v-pill v-cyan">Analyst B: —</span>
+          <span id="pill-b" class="v-pill v-cyan">Paper B (DL): —</span>
           <span id="pill-flight" class="v-pill v-flight">In Flight: 0</span>
         </div>
 
         <!-- Split Verdict Banner -->
         <div id="split-banner" class="split-banner hidden" role="status" aria-live="polite">
-          ⚡ <strong>Split verdict</strong> — Officer Arthur &amp; Analyst Sofia disagree! Escorting to Manager Review.
+          ⚡ <strong>Split verdict</strong> — Models disagree. Please go to the Manager's office.
         </div>
 
         <!-- Inspect Mode Banner -->
@@ -61,13 +61,13 @@
           </div>
           <div class="score-cols">
             <div class="score-col col-a">
-              <div class="score-name">Officer Arthur (RF)</div>
+              <div class="score-name">Paper A (RF)</div>
               <div>Caught: <strong id="score-a-tp">0</strong></div>
               <div>Missed: <strong id="score-a-fn">0</strong></div>
               <div>False: <strong id="score-a-fp">0</strong></div>
             </div>
             <div class="score-col col-b">
-              <div class="score-name">Analyst Sofia (DL)</div>
+              <div class="score-name">Paper B (DL)</div>
               <div>Caught: <strong id="score-b-tp">0</strong></div>
               <div>Missed: <strong id="score-b-fn">0</strong></div>
               <div>False: <strong id="score-b-fp">0</strong></div>
@@ -380,7 +380,7 @@
     </footer>
   </div>
 
-  <script type="module" src="./app.js?v=clock6"></script>
+  <script type="module" src="./app.js?v=splitfix7"></script>
 </body>
 
 </html>

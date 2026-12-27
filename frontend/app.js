@@ -2113,32 +2113,36 @@ function recordCustomerVerdict(cust, res) {
   }
   updateStatsUI(); pushFeedRow(cust.cardObj, res, outcome);
 
-  setPillState(pillA, `Officer A: ${(ma.fraud_probability * 100).toFixed(1)}% ${ma.label === "Fraud" ? "⚠" : "✓"}`, ma.label === "Fraud" ? "fraud" : "cleared");
-  setPillState(pillB, `Analyst B: ${(mb.fraud_probability * 100).toFixed(1)}% ${mb.label === "Fraud" ? "⚠" : "✓"}`, mb.label === "Fraud" ? "fraud" : "cleared");
+  setPillState(pillA, `Paper A (RF): ${(ma.fraud_probability * 100).toFixed(1)}% ${ma.label === "Fraud" ? "⚠" : "✓"}`, ma.label === "Fraud" ? "fraud" : "cleared");
+  setPillState(pillB, `Paper B (DL): ${(mb.fraud_probability * 100).toFixed(1)}% ${mb.label === "Fraud" ? "⚠" : "✓"}`, mb.label === "Fraud" ? "fraud" : "cleared");
 
   const compact = activeCustomers.length > 1 || appState.streaming;
   const laneX = LANE_X[cust.lane];
 
   if (outcome === "split") {
     cust.tagDiv.className = "cust-tag split";
-    cust.tagDiv.textContent = `$${Number(cust.cardObj.amount).toFixed(0)} · REVIEW ⚡`;
+    cust.tagDiv.textContent = `$${Number(cust.cardObj.amount).toFixed(0)} · MANAGER OFFICE`;
     cust.waypoints = [
       { x: laneX, z: CROSS_AISLE_Z },
       { x: LEFT_CORRIDOR_X, z: CROSS_AISLE_Z },
       { x: LEFT_CORRIDOR_X, z: -5.55, waitDoor: "review" },
       { x: LEFT_CORRIDOR_X, z: -8.1 },
     ];
-    cust.phase = "exiting";
+    cust.phase = "awaiting_review_dir";
+    cust.phaseTime = 0;
+    cust.speechDone = false;
     cust.speedMode = "walk";
     appState.splitFlash = 1.6;
     appState.shutterTargetScale = 0.001;
     splitBanner.classList.remove("hidden");
     setPillState(pillVault, "MANAGER REVIEW ⚡", "split");
-    drawStatusSign("SPLIT VERDICT · ESCORTING TO MANAGER REVIEW", "#fef3c7", "#451a03", "#f59e0b");
+    drawStatusSign("SPLIT VERDICT · PLEASE GO TO MANAGER OFFICE", "#fef3c7", "#451a03", "#f59e0b");
     triggerSplitSparks();
     spawnShockwave(cust.root.position, "#f59e0b", 2.0, 0.6);
     playClashSound({ compact });
-    speakBankVoice("Split model verdict. Escorting customer to Manager Review.", "pa");
+    speakBankVoice("Please go to the manager office for review.", "receptionist", {
+      onDone: () => { cust.speechDone = true; },
+    });
   } else if (outcome === "fraud") {
     cust.tagDiv.className = "cust-tag fraud";
     cust.tagDiv.textContent = `$${Number(cust.cardObj.amount).toFixed(0)} · FRAUD · WAIT GUARD`;
@@ -2203,7 +2207,7 @@ function recordCustomerVerdict(cust, res) {
 }
 
 function disposeCustomer(cust) {
-  if (cust.outcome === "cleared" && appState.lastVoiceRole === "receptionist") {
+  if ((cust.outcome === "cleared" || cust.outcome === "split") && appState.lastVoiceRole === "receptionist") {
     stopBankVoice();
   }
   cust.root.remove(cust.tagObj);
@@ -3009,7 +3013,7 @@ function animate(now) {
         let stopZ = COUNTER_STOP_Z;
         for (const other of activeCustomers) {
           if (other !== c && other.lane === c.lane && other.entryWaypoints.length === 0 &&
-              (other.phase === "approaching" || other.phase === "scanning" || other.phase === "receiving_cash" || other.phase === "awaiting_guard")) {
+              (other.phase === "approaching" || other.phase === "scanning" || other.phase === "receiving_cash" || other.phase === "awaiting_review_dir" || other.phase === "awaiting_guard")) {
             if (other.root.position.z < c.root.position.z) {
               stopZ = Math.max(stopZ, other.root.position.z + QUEUE_SPACING);
             }
@@ -3077,6 +3081,15 @@ function animate(now) {
           { x: 0, z: 7.7, waitDoor: "entrance" },
           { x: 0, z: 11.6 },
         ];
+        c.phase = "exiting";
+        c.speedMode = "walk";
+      }
+    } else if (c.phase === "awaiting_review_dir") {
+      // Customer stays at the desk until the receptionist finishes directing them to Manager's office
+      c.rig.setMode("idle");
+      c.root.rotation.y = Math.PI;
+      if ((c.phaseTime >= 1.0 && c.speechDone) || c.phaseTime >= 4.5) {
+        if (c.phaseTime >= 4.5 && appState.lastVoiceRole === "receptionist") stopBankVoice();
         c.phase = "exiting";
         c.speedMode = "walk";
       }
