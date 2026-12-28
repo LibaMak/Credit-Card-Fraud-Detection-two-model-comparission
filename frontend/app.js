@@ -2328,8 +2328,11 @@ function spawnCustomerTransaction(cardObj, explicitLane = null) {
   clearError();
   appState.lastCard = cardObj;
   const txSec = Number(cardObj.time ?? (cardObj.features && cardObj.features[0]));
-  if (Number.isFinite(txSec)) {
+  if (cardObj.isCustomTx && Number.isFinite(txSec)) {
     appState.clockOverrideSec = txSec;
+    appState.clockLastDrawnKey = "";
+  } else if (appState.clockOverrideSec !== null) {
+    appState.clockOverrideSec = null;
     appState.clockLastDrawnKey = "";
   }
 
@@ -2758,7 +2761,7 @@ function fireBuilderTransaction(tag = "custom_tx") {
   unlockAudio(); clearError();
   try {
     const f = buildFeaturesFromBuilder();
-    spawnCustomerTransaction({ id: tag, true_label: null, amount: f[29], time: f[0], features: f });
+    spawnCustomerTransaction({ id: tag, true_label: null, amount: f[29], time: f[0], features: f, isCustomTx: true });
     arenaContainer.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (err) { showError(err.message); }
 }
@@ -2881,7 +2884,7 @@ function animate(now) {
       const key = `tx:${ft.hh}:${ft.mm}:${ft.ampm}:${showColon}`;
       if (key !== appState.clockLastDrawnKey) {
         appState.clockLastDrawnKey = key;
-        drawDigitalClock(ft.hh, ft.mm, ft.ampm, "TRANSACTION TIME", showColon);
+        drawDigitalClock(ft.hh, ft.mm, ft.ampm, "CUSTOM TX TIME", showColon);
       }
     } else {
       const h24 = d.getHours();
