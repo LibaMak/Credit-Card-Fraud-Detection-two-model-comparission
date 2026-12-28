@@ -11,10 +11,9 @@ pinned: false
 
 Interactive zero-build Three.js (`three@0.170.0`) European bank simulation comparing two *IEEE Access* credit card fraud detection models live in the browser:
 
-- **Officer Arthur (Paper A)**: `RandomForest (SMOTE)` — Jemai et al., *IEEE Access* (2024)
-- **Director Claire (Manager)**: Manual Review & Cash Control (`SPLIT` verdict oversight)
-- **Analyst Sofia (Paper B)**: `LSTM + GRU + MLP Stacking (SMOTE-ENN)` — Mienye & Sun, *IEEE Access* (2023)
-- **Officer Marcus (Security)**: Intercepts and escorts flagged fraudsters to Security Holding
+- **Desk Receptionists**: **Arthur** (Desk 1), **Daniel** (Desk 2), and **Lucas** (Desk 3) — three distinct male bank receptionists
+- **Side Model Displays**: Grounded **MODEL A** (`RandomForest (SMOTE)` — Jemai et al., *IEEE Access* 2024) and **MODEL B** (`LSTM + GRU + MLP Stacking (SMOTE-ENN)` — Mienye & Sun, *IEEE Access* 2023)
+- **Marcus (Security)**: Intercepts and escorts flagged fraudsters to Security Holding
 
 ## Features
 - **European Bank Exterior → Lobby**: Click the brass double entrance doors directly to swing them open and glide inside the marble lobby (no enter button).

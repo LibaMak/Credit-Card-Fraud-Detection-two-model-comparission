@@ -203,10 +203,10 @@ const appState = {
   stats: { total: 0, a: { tp: 0, fn: 0, fp: 0 }, b: { tp: 0, fn: 0, fp: 0 } },
   feedRows: [],
   staff: {
-    a: { key: "a", name: "Officer Arthur — Seated Receptionist", paper: "Jemai et al., IEEE Access 2024", modelName: "RandomForest (SMOTE)", probability: null, displayProb: 0, label: null, inferenceMs: null, baseProbs: null },
-    m: { key: "m", name: "Director Claire — Head Manager", paper: "Consensus / Manual Review", modelName: "Manager Review & Cash Control", probability: null, label: null, inferenceMs: null, baseProbs: null },
-    b: { key: "b", name: "Analyst Sofia — Seated Receptionist", paper: "Mienye & Sun, IEEE Access 2023", modelName: "LSTM + GRU Stacking (SMOTE-ENN)", probability: null, displayProb: 0, label: null, inferenceMs: null, baseProbs: null },
-    g: { key: "g", name: "Officer Marcus — Security Officer", paper: "Fraud Interception & Escort", modelName: "Escorts Fraud to Holding Room", probability: null, label: null, inferenceMs: null, baseProbs: null },
+    a: { key: "a", name: "Arthur (Desk 1)", paper: "Jemai et al., IEEE Access 2024", modelName: "RandomForest (SMOTE)", probability: null, displayProb: 0, label: null, inferenceMs: null, baseProbs: null },
+    m: { key: "m", name: "Daniel (Desk 2)", paper: "Reception Desk", modelName: "Cash & Review Desk", probability: null, label: null, inferenceMs: null, baseProbs: null },
+    b: { key: "b", name: "Lucas (Desk 3)", paper: "Mienye & Sun, IEEE Access 2023", modelName: "LSTM + GRU Stacking (SMOTE-ENN)", probability: null, displayProb: 0, label: null, inferenceMs: null, baseProbs: null },
+    g: { key: "g", name: "Marcus (Security)", paper: "Fraud Interception & Escort", modelName: "Escorts Fraud to Holding Room", probability: null, label: null, inferenceMs: null, baseProbs: null },
   },
 };
 
@@ -239,11 +239,11 @@ const SHARED_BEAM_GEO = new THREE.CylinderGeometry(0.02, 0.02, 1.0, 8);
 const SHARED_RING_GEO = new THREE.TorusGeometry(0.55, 0.04, 10, 32);
 const SHARED_SPARK_GEO = new THREE.SphereGeometry(0.055, 6, 6);
 
-// 4 Distinct Bank Staff Profiles (unique faces, hairstyles, outfits, eyewear)
+// 4 Distinct Male Bank Staff Profiles (Arthur, Daniel, Lucas + Marcus Security)
 const STAFF_PROFILES = {
   a: { skin: "#f1c29b", hairColor: "#4a2e1b", hairStyle: "parted", suitColor: "#334155", tieColor: "#d97706", eyeColor: "#2563eb", lipColor: "#c27d70", glasses: true, heightScale: 1.03 },
-  m: { skin: "#e5b58d", hairColor: "#2c1b12", hairStyle: "bun", suitColor: "#6b1d2f", necklace: true, eyeColor: "#3f2a1d", lipColor: "#b85d66", glasses: false, heightScale: 0.98 },
-  b: { skin: "#d8a078", hairColor: "#1f1714", hairStyle: "bob", suitColor: "#1e3a5f", necklace: true, eyeColor: "#0f766e", lipColor: "#a85a5e", glasses: true, heightScale: 0.99 },
+  m: { skin: "#e0ac82", hairColor: "#1f1916", hairStyle: "pompadour", suitColor: "#3f2e3e", tieColor: "#991b1b", eyeColor: "#3f2a1d", lipColor: "#b57468", facialHair: "stubble", glasses: false, heightScale: 1.01 },
+  b: { skin: "#c98f66", hairColor: "#18181b", hairStyle: "short", suitColor: "#1e3a5f", tieColor: "#0891b2", eyeColor: "#29180d", lipColor: "#9c6256", glasses: true, heightScale: 1.02 },
   g: { skin: "#8d5b3c", hairColor: "#141414", hairStyle: "short", suitColor: "#172554", tieColor: "#1e293b", eyeColor: "#1f1714", lipColor: "#75443a", facialHair: "beard", isSecurity: true, heightScale: 1.06 },
 };
 
@@ -751,7 +751,7 @@ function pickEnglishVoice(role) {
   const en = cachedVoices.filter((v) => v.lang && v.lang.toLowerCase().startsWith("en"));
   if (!en.length) return null;
   if (role === "receptionist") {
-    return en.find((v) => /zira|aria|jenny|samantha|victoria|female|hazel/i.test(v.name)) || en[0];
+    return en.find((v) => /david|mark|george|daniel|guy|male|alex/i.test(v.name)) || en[0];
   }
   if (role === "security") {
     return en.find((v) => /david|mark|george|daniel|guy|male|alex/i.test(v.name)) || en[Math.min(1, en.length - 1)];
@@ -798,7 +798,7 @@ function speakBankVoice(text, role = "pa", { priority = "normal", onDone = null 
       const utter = new SpeechSynthesisUtterance(text);
       const voice = pickEnglishVoice(role);
       if (voice) utter.voice = voice;
-      if (role === "receptionist") { utter.pitch = 1.12; utter.rate = 1.12; utter.volume = 0.88; }
+      if (role === "receptionist") { utter.pitch = 1.00; utter.rate = 1.10; utter.volume = 0.88; }
       else if (role === "security") { utter.pitch = 0.84; utter.rate = 1.10; utter.volume = 0.92; }
       else { utter.pitch = 0.96; utter.rate = 1.04; utter.volume = 0.85; }
       utter.onend = () => {
@@ -1188,9 +1188,9 @@ function buildBankLobby() {
   const laptopMat = new THREE.MeshStandardMaterial({ color: "#cbd5e1", metalness: 0.72, roughness: 0.28 });
   const laptopDark = new THREE.MeshStandardMaterial({ color: "#1e293b", roughness: 0.55 });
   const deskPlates = [
-    { x: -2.85, l1: "OFFICER ARTHUR", l2: "PAPER A · RF + SMOTE" },
-    { x: 0.0, l1: "DIRECTOR CLAIRE", l2: "HEAD MANAGER" },
-    { x: 2.85, l1: "ANALYST SOFIA", l2: "PAPER B · LSTM + GRU" },
+    { x: -2.85, l1: "ARTHUR", l2: "DESK 1" },
+    { x: 0.0, l1: "DANIEL", l2: "DESK 2" },
+    { x: 2.85, l1: "LUCAS", l2: "DESK 3" },
   ];
   for (const dp of deskPlates) {
     // Sleek silver laptop facing the seated receptionist (-Z)
@@ -2002,10 +2002,10 @@ function buildHumanStaff() {
   monitorA = buildDeskMonitor(-4.08, 0.34, appState.staff.a);
   monitorB = buildDeskMonitor(4.08, -0.34, appState.staff.b);
 
-  addStaffLabel(-2.85, 2.04, STAFF_Z + 0.05, "Officer Arthur (RF)", "Paper A · RF + SMOTE", "amber");
-  addStaffLabel(0, 2.04, STAFF_Z - 0.08, "Director Claire (Mgr)", "Cash & Manual Review", "amber");
-  addStaffLabel(2.85, 2.04, STAFF_Z + 0.05, "Analyst Sofia (DL)", "Paper B · LSTM + GRU", "cyan");
-  addStaffLabel(GUARD_HOME.x, 2.38, GUARD_HOME.z, "Officer Marcus (Sec)", "Escorts Fraud", "cyan");
+  addStaffLabel(-2.85, 2.04, STAFF_Z + 0.05, "Arthur", "Desk 1", "amber");
+  addStaffLabel(0, 2.04, STAFF_Z - 0.08, "Daniel", "Desk 2", "amber");
+  addStaffLabel(2.85, 2.04, STAFF_Z + 0.05, "Lucas", "Desk 3", "cyan");
+  addStaffLabel(GUARD_HOME.x, 2.38, GUARD_HOME.z, "Marcus", "Security", "cyan");
 
   // 1) THREE DISTINCT SEATED HUMAN RECEPTIONISTS (staggered depth, angle & posture)
   const seats = [
