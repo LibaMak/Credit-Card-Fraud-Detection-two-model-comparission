@@ -48,8 +48,8 @@ const FACADE_Z = 9.2;
 
 const EXTERIOR_CAM_POS = new THREE.Vector3(0, 3.85, 22.8);
 const EXTERIOR_CAM_TARGET = new THREE.Vector3(0, 3.25, 9.2);
-const LOBBY_CAM_POS = new THREE.Vector3(0, 4.3, 6.8);
-const LOBBY_CAM_TARGET = new THREE.Vector3(0, 1.55, -2.0);
+const LOBBY_CAM_POS = new THREE.Vector3(0, 4.2, 7.7);
+const LOBBY_CAM_TARGET = new THREE.Vector3(0, 1.45, -2.0);
 
 const GUARD_HOME = new THREE.Vector3(RIGHT_CORRIDOR_X, 0, -4.3);
 const GUARD_SPLIT = new THREE.Vector3(RIGHT_CORRIDOR_X, 0, -1.2);
@@ -222,8 +222,8 @@ let monitorA, monitorB, splitSparks;
 const lobbyLabels = [];
 const hoverTargets = [];
 const deskAnchors = {
-  a: new THREE.Vector3(-2.85, 1.28, COUNTER_Z - 0.1),
-  b: new THREE.Vector3(2.85, 1.28, COUNTER_Z - 0.1),
+  a: new THREE.Vector3(-4.08, 1.50, COUNTER_Z + 0.18),
+  b: new THREE.Vector3(4.08, 1.50, COUNTER_Z + 0.18),
 };
 
 // Diverse Articulated Human Staff Handles (ZERO robots, ZERO identical clones!)
@@ -1077,9 +1077,10 @@ function makeCashStackMesh() {
   return stack;
 }
 
-function buildExecutiveChair(parent, x, z) {
+function buildExecutiveChair(parent, x, z, rotY = 0) {
   const chair = new THREE.Group();
   chair.position.set(x, 0, z);
+  chair.rotation.y = rotY;
   const leather = new THREE.MeshStandardMaterial({ color: "#1e1b18", roughness: 0.45, metalness: 0.18 });
   const mahogany = new THREE.MeshStandardMaterial({ color: "#4a2518", roughness: 0.36, metalness: 0.12 });
   const brass = new THREE.MeshStandardMaterial({ color: "#d4af37", metalness: 0.85, roughness: 0.25 });
@@ -1178,8 +1179,10 @@ function buildBankLobby() {
   const cTrim = new THREE.Mesh(new THREE.BoxGeometry(9.3, 0.06, 1.14), brassMat);
   cTrim.position.set(0, 0.08, COUNTER_Z); lobby.add(cTrim);
 
-  // 3 Executive Leather Chairs behind the counter for the 3 seated receptionists
-  for (const cx of LANE_X) buildExecutiveChair(lobby, cx, CHAIR_Z);
+  // 3 Executive Leather Chairs behind the counter (naturally staggered & angled)
+  buildExecutiveChair(lobby, -2.85, CHAIR_Z + 0.05, 0.14);
+  buildExecutiveChair(lobby, 0.0, CHAIR_Z - 0.08, 0.0);
+  buildExecutiveChair(lobby, 2.85, CHAIR_Z + 0.05, -0.14);
 
   // Desk Laptops + Brass Nameplates for the 3 Seated Receptionists
   const laptopMat = new THREE.MeshStandardMaterial({ color: "#cbd5e1", metalness: 0.72, roughness: 0.28 });
@@ -1213,8 +1216,8 @@ function buildBankLobby() {
     lobby.add(np);
   }
 
-  // 3 Banker's Desk Lamps
-  for (const [lx, hex] of [[-3.7, "#f59e0b"], [0.85, "#fde68a"], [3.7, "#22d3ee"]]) {
+  // 2 Banker's Desk Lamps placed between the 3 desks (keeping outer counter clear for Model A & B stands)
+  for (const [lx, hex] of [[-1.50, "#f59e0b"], [1.50, "#22d3ee"]]) {
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, 0.34, 8), brassMat);
     stem.position.set(lx, 1.11, COUNTER_Z + 0.15); lobby.add(stem);
     const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.16, 0.12, 12), new THREE.MeshBasicMaterial({ color: hex }));
@@ -1367,7 +1370,7 @@ function buildBankLobby() {
 }
 
 // =============================================================================
-// 5. Desk Monitors for Officer A & Analyst B
+// 5. Grounded Side Monitor Stands for Model A & Model B
 // =============================================================================
 function drawMonitor(mon, st) {
   const ctx = mon.ctx, w = mon.canvas.width, h = mon.canvas.height;
@@ -1375,10 +1378,11 @@ function drawMonitor(mon, st) {
   const isFraud = st.label === "Fraud", isNorm = st.label === "Normal";
   const accent = st.key === "a" ? "#f59e0b" : "#22d3ee";
   const col = isFraud ? "#ef4444" : isNorm ? "#10b981" : accent;
-  ctx.fillStyle = "rgba(8, 13, 24, 0.94)"; ctx.strokeStyle = col; ctx.lineWidth = 6;
+  if (mon.ledMat) mon.ledMat.color.set(col);
+  ctx.fillStyle = "rgba(8, 13, 24, 0.96)"; ctx.strokeStyle = col; ctx.lineWidth = 6;
   ctx.beginPath(); ctx.roundRect(6, 6, w - 12, h - 12, 18); ctx.fill(); ctx.stroke();
   ctx.fillStyle = accent; ctx.font = "800 20px ui-monospace, Consolas, sans-serif"; ctx.textAlign = "left";
-  ctx.fillText(st.key === "a" ? "PAPER A · RF" : "PAPER B · DL", 24, 38);
+  ctx.fillText(st.key === "a" ? "MODEL A · PAPER A (RF)" : "MODEL B · PAPER B (DL)", 24, 38);
   ctx.fillStyle = "#94a3b8"; ctx.textAlign = "right";
   ctx.fillText(st.inferenceMs !== null ? `${st.inferenceMs.toFixed(1)} ms` : "READY", w - 24, 38);
   const cx = w / 2, cy = 200, r = 110;
@@ -1405,16 +1409,70 @@ function drawMonitor(mon, st) {
 }
 
 function buildDeskMonitor(x, rotY, st) {
+  const stand = new THREE.Group();
+  stand.position.set(x, 0.94, COUNTER_Z + 0.16);
+  stand.rotation.y = rotY;
+
+  const brassMat = new THREE.MeshStandardMaterial({ color: "#d4af37", metalness: 0.86, roughness: 0.24 });
+  const bodyMat = new THREE.MeshStandardMaterial({ color: "#111827", metalness: 0.65, roughness: 0.34 });
+  const accentHex = st.key === "a" ? "#f59e0b" : "#22d3ee";
+  const ledMat = new THREE.MeshBasicMaterial({ color: accentHex });
+
+  // Grounded brass pedestal base & neck
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.04, 20), brassMat);
+  base.position.y = 0.02;
+  stand.add(base);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.34, 12), brassMat);
+  neck.position.y = 0.19;
+  stand.add(neck);
+
+  // Dark aluminum monitor casing & glowing LED accent rim
+  const casing = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.86, 0.07), bodyMat);
+  casing.position.y = 0.56;
+  casing.castShadow = true;
+  casing.userData.staffKey = st.key;
+  stand.add(casing);
+  hoverTargets.push(casing);
+
+  const ledFrame = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.90, 0.04), ledMat);
+  ledFrame.position.set(0, 0.56, -0.01);
+  stand.add(ledFrame);
+
+  // Front canvas readout screen
   const canvas = document.createElement("canvas"); canvas.width = 480; canvas.height = 316;
   const ctx = canvas.getContext("2d");
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace;
   const screen = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.18, 0.78),
+    new THREE.PlaneGeometry(1.22, 0.78),
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })
   );
-  screen.position.set(x, 1.46, COUNTER_Z + 0.10); screen.rotation.y = rotY;
-  screen.userData.staffKey = st.key; worldGroup.add(screen); hoverTargets.push(screen);
-  const mon = { canvas, ctx, tex, lastProb: -1, lastThresh: -1 };
+  screen.position.set(0, 0.56, 0.039);
+  screen.userData.staffKey = st.key;
+  stand.add(screen);
+  hoverTargets.push(screen);
+
+  // Top crown badge clearly naming MODEL A / MODEL B
+  const crownTex = makeSignTexture(
+    st.key === "a" ? "MODEL A" : "MODEL B",
+    null,
+    st.key === "a" ? "#fde68a" : "#bae6fd",
+    "#0f172a",
+    accentHex,
+    512,
+    112
+  );
+  const crownBack = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.21, 0.05), bodyMat);
+  crownBack.position.set(0, 1.09, 0.0);
+  stand.add(crownBack);
+  const crownFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.84, 0.17),
+    new THREE.MeshBasicMaterial({ map: crownTex })
+  );
+  crownFace.position.set(0, 1.09, 0.028);
+  stand.add(crownFace);
+
+  worldGroup.add(stand);
+  const mon = { canvas, ctx, tex, ledMat, lastProb: -1, lastThresh: -1 };
   drawMonitor(mon, st);
   return mon;
 }
@@ -1782,7 +1840,7 @@ function buildHumanCharacter(profile) {
   };
 }
 
-function createHumanRigController(charObj, { mode = "idle", holdsCard = false, phaseOffset = 0 } = {}) {
+function createHumanRigController(charObj, { mode = "idle", holdsCard = false, phaseOffset = 0, seatStyle = "typing" } = {}) {
   const p = charObj.parts;
   let currentMode = mode;
   let phase = phaseOffset;
@@ -1811,13 +1869,32 @@ function createHumanRigController(charObj, { mode = "idle", holdsCard = false, p
         return;
       }
 
-      p.leftArmPivot.rotation.set(-0.62, 0, 0.10);
-      p.rightArmPivot.rotation.set(-0.62, 0, -0.10);
-      p.leftForeArmPivot.rotation.x = -0.82 + Math.sin(t * 4.5) * 0.05;
-      p.rightForeArmPivot.rotation.x = -0.82 + Math.cos(t * 5.0) * 0.05;
-
-      p.spine.rotation.set(Math.sin(t * 2.1) * 0.025, 0, 0);
-      p.headGroup.rotation.set(0.04, Math.sin(t * 0.75) * 0.22, 0);
+      const breath = Math.sin(t * 2.1) * 0.025;
+      if (seatStyle === "manager") {
+        // Composed upright manager: left arm on armrest, right hand poised on desk, wide calm scan
+        p.leftArmPivot.rotation.set(-0.28, 0, 0.14);
+        p.leftForeArmPivot.rotation.x = -0.68;
+        p.rightArmPivot.rotation.set(-0.54, 0, -0.08);
+        p.rightForeArmPivot.rotation.x = -0.78 + Math.sin(t * 1.4) * 0.02;
+        p.spine.rotation.set(-0.02 + breath, 0, 0);
+        p.headGroup.rotation.set(0.02, Math.sin(t * 0.55) * 0.28, 0);
+      } else if (seatStyle === "reviewing") {
+        // Slightly turned toward Model B, right hand raised checking notes/display
+        p.leftArmPivot.rotation.set(-0.58, 0, 0.08);
+        p.leftForeArmPivot.rotation.x = -0.80;
+        p.rightArmPivot.rotation.set(-0.74, 0, -0.14);
+        p.rightForeArmPivot.rotation.x = -0.96 + Math.sin(t * 2.4) * 0.05;
+        p.spine.rotation.set(0.02 + breath, 0.06, 0);
+        p.headGroup.rotation.set(0.05, -0.12 + Math.sin(t * 0.75) * 0.18, 0);
+      } else {
+        // "typing": leaned slightly forward with brisk alternating typing motion, glances to Model A
+        p.leftArmPivot.rotation.set(-0.62, 0, 0.10);
+        p.rightArmPivot.rotation.set(-0.62, 0, -0.10);
+        p.leftForeArmPivot.rotation.x = -0.84 + Math.sin(t * 6.2) * 0.07;
+        p.rightForeArmPivot.rotation.x = -0.84 + Math.cos(t * 6.6) * 0.07;
+        p.spine.rotation.set(0.06 + breath, -0.03, 0);
+        p.headGroup.rotation.set(0.05, 0.10 + Math.sin(t * 0.8) * 0.18, 0);
+      }
       return;
     }
 
@@ -1922,28 +1999,29 @@ function addStaffLabel(x, y, z, title, sub, cls) {
 }
 
 function buildHumanStaff() {
-  monitorA = buildDeskMonitor(-3.70, 0.26, appState.staff.a);
-  monitorB = buildDeskMonitor(3.70, -0.26, appState.staff.b);
+  monitorA = buildDeskMonitor(-4.08, 0.34, appState.staff.a);
+  monitorB = buildDeskMonitor(4.08, -0.34, appState.staff.b);
 
-  addStaffLabel(-2.85, 1.98, STAFF_Z, "Officer Arthur (RF)", "Paper A · RF + SMOTE", "amber");
-  addStaffLabel(0, 1.98, STAFF_Z, "Director Claire (Mgr)", "Cash & Manual Review", "amber");
-  addStaffLabel(2.85, 1.98, STAFF_Z, "Analyst Sofia (DL)", "Paper B · LSTM + GRU", "cyan");
+  addStaffLabel(-2.85, 2.04, STAFF_Z + 0.05, "Officer Arthur (RF)", "Paper A · RF + SMOTE", "amber");
+  addStaffLabel(0, 2.04, STAFF_Z - 0.08, "Director Claire (Mgr)", "Cash & Manual Review", "amber");
+  addStaffLabel(2.85, 2.04, STAFF_Z + 0.05, "Analyst Sofia (DL)", "Paper B · LSTM + GRU", "cyan");
   addStaffLabel(GUARD_HOME.x, 2.38, GUARD_HOME.z, "Officer Marcus (Sec)", "Escorts Fraud", "cyan");
 
-  // 1) THREE DISTINCT SEATED HUMAN RECEPTIONISTS behind the marble counter
+  // 1) THREE DISTINCT SEATED HUMAN RECEPTIONISTS (staggered depth, angle & posture)
   const seats = [
-    { key: "a", x: -2.85, phase: 0.0 },
-    { key: "m", x: 0.0, phase: 1.1 },
-    { key: "b", x: 2.85, phase: 2.2 },
+    { key: "a", x: -2.85, z: STAFF_Z + 0.05, rotY: 0.14, seatStyle: "typing", phase: 0.0 },
+    { key: "m", x: 0.0, z: STAFF_Z - 0.08, rotY: 0.0, seatStyle: "manager", phase: 1.1 },
+    { key: "b", x: 2.85, z: STAFF_Z + 0.05, rotY: -0.14, seatStyle: "reviewing", phase: 2.2 },
   ];
   for (const sp of seats) {
     const ch = buildHumanCharacter(STAFF_PROFILES[sp.key]);
-    ch.group.position.set(sp.x, 0, STAFF_Z);
+    ch.group.position.set(sp.x, 0, sp.z);
+    ch.group.rotation.y = sp.rotY;
     ch.group.traverse((o) => {
       if (o.isMesh) { o.userData.staffKey = sp.key; hoverTargets.push(o); }
     });
     worldGroup.add(ch.group);
-    receptionistControllers.push(createHumanRigController(ch, { mode: "seated", phaseOffset: sp.phase }));
+    receptionistControllers.push(createHumanRigController(ch, { mode: "seated", seatStyle: sp.seatStyle, phaseOffset: sp.phase }));
   }
 
   // 2) DISTINCT HUMAN SECURITY OFFICER (Officer Marcus)
