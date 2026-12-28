@@ -203,10 +203,12 @@ const appState = {
   stats: { total: 0, a: { tp: 0, fn: 0, fp: 0 }, b: { tp: 0, fn: 0, fp: 0 } },
   feedRows: [],
   staff: {
-    a: { key: "a", name: "Arthur (Desk 1)", paper: "Jemai et al., IEEE Access 2024", modelName: "RandomForest (SMOTE)", probability: null, displayProb: 0, label: null, inferenceMs: null, baseProbs: null },
-    m: { key: "m", name: "Daniel (Desk 2)", paper: "Reception Desk", modelName: "Cash & Review Desk", probability: null, label: null, inferenceMs: null, baseProbs: null },
-    b: { key: "b", name: "Lucas (Desk 3)", paper: "Mienye & Sun, IEEE Access 2023", modelName: "LSTM + GRU Stacking (SMOTE-ENN)", probability: null, displayProb: 0, label: null, inferenceMs: null, baseProbs: null },
-    g: { key: "g", name: "Marcus (Security)", paper: "Fraud Interception & Escort", modelName: "Escorts Fraud to Holding Room", probability: null, label: null, inferenceMs: null, baseProbs: null },
+    model_a: { key: "model_a", name: "Model A", paper: "Jemai et al., IEEE Access 2024", modelName: "RandomForest (SMOTE)", probability: null, displayProb: 0, label: null, inferenceMs: null, baseProbs: null },
+    model_b: { key: "model_b", name: "Model B", paper: "Mienye & Sun, IEEE Access 2023", modelName: "LSTM + GRU Stacking (SMOTE-ENN)", probability: null, displayProb: 0, label: null, inferenceMs: null, baseProbs: null },
+    a: { key: "a", name: "Arthur", paper: "Desk 1", modelName: "Bank Receptionist", probability: null, label: null, inferenceMs: null, baseProbs: null },
+    m: { key: "m", name: "Daniel", paper: "Desk 2", modelName: "Bank Receptionist", probability: null, label: null, inferenceMs: null, baseProbs: null },
+    b: { key: "b", name: "Lucas", paper: "Desk 3", modelName: "Bank Receptionist", probability: null, label: null, inferenceMs: null, baseProbs: null },
+    g: { key: "g", name: "Marcus", paper: "Security", modelName: "Bank Security Officer", probability: null, label: null, inferenceMs: null, baseProbs: null },
   },
 };
 
@@ -1376,13 +1378,13 @@ function drawMonitor(mon, st) {
   const ctx = mon.ctx, w = mon.canvas.width, h = mon.canvas.height;
   ctx.clearRect(0, 0, w, h);
   const isFraud = st.label === "Fraud", isNorm = st.label === "Normal";
-  const accent = st.key === "a" ? "#f59e0b" : "#22d3ee";
+  const accent = st.key === "model_a" ? "#f59e0b" : "#22d3ee";
   const col = isFraud ? "#ef4444" : isNorm ? "#10b981" : accent;
   if (mon.ledMat) mon.ledMat.color.set(col);
   ctx.fillStyle = "rgba(8, 13, 24, 0.96)"; ctx.strokeStyle = col; ctx.lineWidth = 6;
   ctx.beginPath(); ctx.roundRect(6, 6, w - 12, h - 12, 18); ctx.fill(); ctx.stroke();
   ctx.fillStyle = accent; ctx.font = "800 20px ui-monospace, Consolas, sans-serif"; ctx.textAlign = "left";
-  ctx.fillText(st.key === "a" ? "MODEL A · PAPER A (RF)" : "MODEL B · PAPER B (DL)", 24, 38);
+  ctx.fillText(st.key === "model_a" ? "MODEL A · PAPER A (RF)" : "MODEL B · PAPER B (DL)", 24, 38);
   ctx.fillStyle = "#94a3b8"; ctx.textAlign = "right";
   ctx.fillText(st.inferenceMs !== null ? `${st.inferenceMs.toFixed(1)} ms` : "READY", w - 24, 38);
   const cx = w / 2, cy = 200, r = 110;
@@ -1400,7 +1402,7 @@ function drawMonitor(mon, st) {
   ctx.fillText(st.probability === null ? "—%" : `${(prob * 100).toFixed(1)}%`, cx, cy - 22);
   ctx.fillStyle = col; ctx.font = "900 22px Inter, Segoe UI, sans-serif";
   ctx.fillText(isFraud ? "FRAUD ⚠" : isNorm ? "APPROVED ✓" : "MONITORING", cx, 248);
-  if (st.key === "b" && st.baseProbs) {
+  if (st.key === "model_b" && st.baseProbs) {
     ctx.fillStyle = "#cbd5e1"; ctx.font = "700 17px ui-monospace, Consolas, sans-serif";
     ctx.textAlign = "left"; ctx.fillText(`LSTM ${(st.baseProbs.lstm * 100).toFixed(0)}%`, 30, 290);
     ctx.textAlign = "right"; ctx.fillText(`GRU ${(st.baseProbs.gru * 100).toFixed(0)}%`, w - 30, 290);
@@ -1415,7 +1417,7 @@ function buildDeskMonitor(x, rotY, st) {
 
   const brassMat = new THREE.MeshStandardMaterial({ color: "#d4af37", metalness: 0.86, roughness: 0.24 });
   const bodyMat = new THREE.MeshStandardMaterial({ color: "#111827", metalness: 0.65, roughness: 0.34 });
-  const accentHex = st.key === "a" ? "#f59e0b" : "#22d3ee";
+  const accentHex = st.key === "model_a" ? "#f59e0b" : "#22d3ee";
   const ledMat = new THREE.MeshBasicMaterial({ color: accentHex });
 
   // Grounded brass pedestal base & neck
@@ -1453,9 +1455,9 @@ function buildDeskMonitor(x, rotY, st) {
 
   // Top crown badge clearly naming MODEL A / MODEL B
   const crownTex = makeSignTexture(
-    st.key === "a" ? "MODEL A" : "MODEL B",
+    st.key === "model_a" ? "MODEL A" : "MODEL B",
     null,
-    st.key === "a" ? "#fde68a" : "#bae6fd",
+    st.key === "model_a" ? "#fde68a" : "#bae6fd",
     "#0f172a",
     accentHex,
     512,
@@ -1469,7 +1471,9 @@ function buildDeskMonitor(x, rotY, st) {
     new THREE.MeshBasicMaterial({ map: crownTex })
   );
   crownFace.position.set(0, 1.09, 0.028);
+  crownFace.userData.staffKey = st.key;
   stand.add(crownFace);
+  hoverTargets.push(crownFace);
 
   worldGroup.add(stand);
   const mon = { canvas, ctx, tex, ledMat, lastProb: -1, lastThresh: -1 };
@@ -1999,8 +2003,8 @@ function addStaffLabel(x, y, z, title, sub, cls) {
 }
 
 function buildHumanStaff() {
-  monitorA = buildDeskMonitor(-4.08, 0.34, appState.staff.a);
-  monitorB = buildDeskMonitor(4.08, -0.34, appState.staff.b);
+  monitorA = buildDeskMonitor(-4.08, 0.34, appState.staff.model_a);
+  monitorB = buildDeskMonitor(4.08, -0.34, appState.staff.model_b);
 
   addStaffLabel(-2.85, 2.04, STAFF_Z + 0.05, "Arthur", "Desk 1", "amber");
   addStaffLabel(0, 2.04, STAFF_Z - 0.08, "Daniel", "Desk 2", "amber");
@@ -2167,7 +2171,7 @@ function dispatchGuardWaypoints(waypoints, mode = "run", holdSec = 0) {
 
 function recordCustomerVerdict(cust, res) {
   const { model_a: ma, model_b: mb } = res;
-  for (const [key, data] of [["a", ma], ["b", mb]]) {
+  for (const [key, data] of [["model_a", ma], ["model_b", mb]]) {
     const st = appState.staff[key];
     st.probability = data.fraud_probability; st.label = data.label;
     st.inferenceMs = data.inference_ms; st.baseProbs = data.base_probabilities || null;
@@ -2521,10 +2525,16 @@ function enterInspectMode(key) {
   if (!appState.inLobby) return;
   appState.inspectKey = key;
   const st = appState.staff[key];
-  const target = key === "g" && guardRoot
-    ? new THREE.Vector3(guardRoot.position.x, 1.25, guardRoot.position.z)
-    : new THREE.Vector3(key === "a" ? -2.85 : key === "b" ? 2.85 : 0, 1.25, STAFF_Z);
-  appState.cameraGoal = { target, pos: target.clone().add(new THREE.Vector3(0, 0.5, 3.6)), resetUp: false };
+  const isModel = key === "model_a" || key === "model_b";
+  const target = key === "model_a"
+    ? new THREE.Vector3(-4.08, 1.48, COUNTER_Z + 0.16)
+    : key === "model_b"
+      ? new THREE.Vector3(4.08, 1.48, COUNTER_Z + 0.16)
+      : key === "g" && guardRoot
+        ? new THREE.Vector3(guardRoot.position.x, 1.25, guardRoot.position.z)
+        : new THREE.Vector3(key === "a" ? -2.85 : key === "b" ? 2.85 : 0, 1.25, STAFF_Z);
+  const offset = isModel ? new THREE.Vector3(0, 0.25, 2.4) : new THREE.Vector3(0, 0.5, 3.6);
+  appState.cameraGoal = { target, pos: target.clone().add(offset), resetUp: false };
   inspectBanner.textContent = `Inspecting: ${st.name} — Drag to look around · Esc or click empty space to exit`;
   inspectBanner.classList.remove("hidden");
 }
@@ -2602,12 +2612,13 @@ function setupRaycaster() {
     if (!hits.length) { tooltipEl.classList.add("hidden"); renderer.domElement.style.cursor = "grab"; return; }
     const key = hits[0].object.userData.staffKey;
     const st = appState.staff[key];
+    const isModel = key === "model_a" || key === "model_b";
     const probText = st.probability === null ? "—" : `${(st.probability * 100).toFixed(2)}%`;
-    const baseLine = key === "b" && st.baseProbs
+    const baseLine = key === "model_b" && st.baseProbs
       ? `<div>LSTM: <strong>${(st.baseProbs.lstm * 100).toFixed(2)}%</strong> · GRU: <strong>${(st.baseProbs.gru * 100).toFixed(2)}%</strong></div>` : "";
     tooltipEl.innerHTML =
       `<strong>${st.name}</strong><div>${st.paper}</div><div>${st.modelName}</div>` +
-      (key === "a" || key === "b" ? `<div>Last Prob: <strong>${probText}</strong> (${st.label || "Ready"})</div>` : "") +
+      (isModel ? `<div>Last Prob: <strong>${probText}</strong> (${st.label || "Ready"})</div>` : "") +
       baseLine + `<div style="opacity:0.7;margin-top:2px;">Click to inspect closer</div>`;
     tooltipEl.style.left = `${Math.min(Math.max(ev.clientX - rect.left + 14, 10), rect.width - 270)}px`;
     tooltipEl.style.top = `${Math.min(Math.max(ev.clientY - rect.top + 14, 10), rect.height - 150)}px`;
@@ -3063,7 +3074,7 @@ function animate(now) {
   }
 
   // Smooth desk monitor redraws
-  for (const [k, mon] of [["a", monitorA], ["b", monitorB]]) {
+  for (const [k, mon] of [["model_a", monitorA], ["model_b", monitorB]]) {
     const st = appState.staff[k];
     const target = st.probability === null ? 0 : st.probability;
     st.displayProb = THREE.MathUtils.lerp(st.displayProb, target, 1 - Math.exp(-5.5 * dt));
