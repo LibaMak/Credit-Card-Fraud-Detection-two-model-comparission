@@ -8,13 +8,15 @@
 
 // =============================================================================
 // SINGLE CONFIGURATION CONSTANT
-// - localhost (127.0.0.1 / localhost): local Gradio server ("gradio")
+// - localhost with ?api=gradio in the address: local Gradio server ("gradio")
 // - Vercel (*.vercel.app): same-origin Serverless Functions ("/api")
 // - Hugging Face Static Space (*.hf.space) / other hosts: standalone local JS
 //   inference engine (./inference.js + ./weights.js) — zero external backend.
 // =============================================================================
 const HOSTNAME = typeof window !== "undefined" ? window.location.hostname : "";
-const IS_LOCALHOST = HOSTNAME === "127.0.0.1" || HOSTNAME === "localhost";
+const IS_LOCALHOST =
+  (HOSTNAME === "127.0.0.1" || HOSTNAME === "localhost") &&
+  new URLSearchParams(window.location.search).get("api") === "gradio";
 const IS_VERCEL = HOSTNAME.endsWith(".vercel.app");
 export const API_MODE = IS_LOCALHOST ? "gradio" : IS_VERCEL ? "worker" : "browser";
 export const API_URL = IS_LOCALHOST

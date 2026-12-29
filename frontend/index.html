@@ -1,332 +1,56 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"><head><meta charset="utf-8">
+<title>Banque Européenne: two fraud models, one bank</title>
+<meta name="description" content="A 3D bank where two credit card fraud detection models from IEEE Access papers score the same customers, live in the browser.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f2a22'/%3E%3Cpath d='M5 12 16 5l11 7v2H5zM8 16h3v8H8zm6.500 0h3v8h-3zM21 16h3v8h-3zM5 25h22v2H5z' fill='%23d9b46a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body>
+<main id="stage">
+  <div id="view" role="img" aria-label="3D bank: entrance, fraud desk with two model gauges, and a results vault"></div><div id="shade"></div>
+  <header class="top"><h1>Banque Européenne</h1><nav aria-label="Rooms"><button id="go-ext" aria-pressed="true">Entrance</button><button id="go-desk" aria-pressed="false">Fraud desk</button><button id="go-vault" aria-pressed="false">Results vault</button><button id="go-all">Full comparison</button><button id="snd" aria-pressed="true">Sound on</button></nav></header>
+  <p id="turn"><span class="keys">Arrow keys or </span>drag to look around</p><div id="say" role="status" aria-live="polite"></div>
+  <footer>
+    <div id="b-ext" class="bar"><div class="row"><button id="enter" class="main">Step inside</button><button id="tour">Take the 2-minute tour</button></div></div>
+    <div id="b-desk" class="stack" hidden>
+      <div class="bar"><div class="row" id="who"></div><label class="cut" for="cut">Fraud cut-off<input id="cut" type="range" min="0.02" max="0.98" step="0.01" value="0.5"><output id="cutv">0.50</output></label></div>
+      <div class="row tools" id="tools"><button id="why" class="main" hidden>Why was it stopped?</button><button id="stream" aria-pressed="false">Live stream</button><button id="more" aria-expanded="false" aria-controls="tools">Tools</button><button id="five">Send five</button><button id="o-build" aria-expanded="false" aria-controls="panel">Build a transaction</button><button id="o-paste" aria-expanded="false" aria-controls="panel">Paste a list</button><button id="o-log" aria-expanded="false" aria-controls="panel">Desk log</button></div>
+      <p class="note" id="n-desk"></p>
+    </div>
+    <div id="b-vault" class="stack" hidden><div class="row"><button id="v-0" aria-pressed="true">Frauds caught</button><button id="v-1" aria-pressed="false">Innocent customers stopped</button><button id="v-2" aria-pressed="false">Model B without resampling</button></div><p class="note" id="n-vault"></p></div>
+  </footer>
+</main>
 
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Banque Européenne 3D — Fraud Detection Checkpoint</title>
-  <link rel="stylesheet" href="./style.css?v=clock6" />
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-      }
-    }
-  </script>
-</head>
+<aside id="panel" aria-label="Desk tools" hidden>
+  <button id="close">Close</button>
+  <section id="p-build" hidden>
+    <h2 tabindex="-1">Build a transaction</h2>
+    <p>Set the amount, the time and the six features most linked to fraud. The scores update as you move them.</p>
+    <div class="row wrap"><button data-preset="normal">Everyday</button><button data-preset="borderline">Borderline</button><button data-preset="highrisk">High risk</button><button id="copy" disabled>Copy last customer</button></div>
+    <form id="build-form">
+      <div class="two"><label>Amount ($)<input id="amt" type="number" min="0" max="26000" step="any" required></label><label>Time<input id="time" type="time" required></label></div>
+      <div id="signals"></div><p class="hint">Far below zero is unusual. Normal cards sit near 0.</p>
+      <div class="two scores"><div>Model A<b id="pre-a"></b><span id="pre-at"></span></div><div>Model B<b id="pre-b"></b><span id="pre-bt"></span></div></div>
+      <button class="main">Send this customer</button>
+    </form>
+  </section>
+  <section id="p-paste" hidden>
+    <h2 tabindex="-1">Paste a list</h2>
+    <form id="paste-form"><label>One transaction per line: 30 numbers each, in the order Time, V1 to V28, Amount. Start a line with "FRAUD 1:" or "NORMAL 1:" if you know the truth.<textarea id="rows" rows="10" spellcheck="false" placeholder="FRAUD 1: 56428, -5.4588, ..., 23.73"></textarea></label>
+    <p id="paste-err" role="alert"></p><p id="paste-ok" role="status"></p><button class="main">Send them in</button></form>
+  </section>
+  <section id="p-log" hidden>
+    <h2 tabindex="-1">Desk log</h2><p id="empty">No customers yet. Everyone you send to the desk is listed here.</p>
+    <table id="tally" hidden><thead><tr><th></th><th>Caught</th><th>Missed</th><th>Wrongly stopped</th></tr></thead><tbody><tr><th>Model A</th><td id="t-a-caught"></td><td id="t-a-missed"></td><td id="t-a-wrong"></td></tr><tr><th>Model B</th><td id="t-b-caught"></td><td id="t-b-missed"></td><td id="t-b-wrong"></td></tr></tbody></table>
+    <div id="rows-log"></div><button id="reset" hidden>Clear the log</button>
+  </section>
+</aside>
 
-<body>
-  <div class="page-shell">
-    <!-- 3D Arena Stage with HTML Overlay HUD -->
-    <section class="arena-section" aria-label="Fraud Arena 3D Simulation">
-      <div id="arena-container" class="arena-container">
-        <!-- Top Overlay HUD -->
-        <header class="hud-top">
-          <div class="hud-title">
-            <span class="arena-badge"><span class="live-dot"></span>LIVE</span>
-            <h1>Banque Européenne 3D</h1>
-          </div>
-        </header>
-
-        <!-- Subtle Click-the-Doors Hint (hidden automatically once inside) -->
-        <div id="door-hint" class="door-hint" role="status" aria-live="polite">
-          🏛 Click the brass entrance doors to step inside the bank
-        </div>
-
-        <!-- Live Verdict & Traffic Strip -->
-        <div id="verdict-strip" class="verdict-strip hidden" role="status" aria-live="polite">
-          <span id="pill-a" class="v-pill v-amber">Paper A (RF): —</span>
-          <span id="pill-vault" class="v-pill v-vault">BANK DESK · READY</span>
-          <span id="pill-b" class="v-pill v-cyan">Paper B (DL): —</span>
-          <span id="pill-flight" class="v-pill v-flight">In Flight: 0</span>
-        </div>
-
-        <!-- Split Verdict Banner -->
-        <div id="split-banner" class="split-banner hidden" role="status" aria-live="polite">
-          ⚡ <strong>Split verdict</strong> — Models disagree. Please go to the Manager's office.
-        </div>
-
-        <!-- Inspect Mode Banner -->
-        <div id="inspect-banner" class="inspect-banner hidden" role="status" aria-live="polite"></div>
-
-        <!-- Live Intercept Monitor (Scoreboard + Scrolling Feed) -->
-        <aside id="live-feed-panel" class="live-feed-panel hidden" aria-label="Live Intercept Monitor">
-          <div class="score-head">
-            <span>BRANCH MONITOR</span>
-            <div class="score-head-actions">
-              <strong id="total-scanned">0 scanned</strong>
-              <button id="btn-clear-stats" class="btn-mini" type="button" title="Reset stats & feed">Reset</button>
-            </div>
-          </div>
-          <div class="score-cols">
-            <div class="score-col col-a">
-              <div class="score-name">Paper A (RF)</div>
-              <div>Caught: <strong id="score-a-tp">0</strong></div>
-              <div>Missed: <strong id="score-a-fn">0</strong></div>
-              <div>False: <strong id="score-a-fp">0</strong></div>
-            </div>
-            <div class="score-col col-b">
-              <div class="score-name">Paper B (DL)</div>
-              <div>Caught: <strong id="score-b-tp">0</strong></div>
-              <div>Missed: <strong id="score-b-fn">0</strong></div>
-              <div>False: <strong id="score-b-fp">0</strong></div>
-            </div>
-          </div>
-          <div id="tx-feed-list" class="tx-feed-list">
-            <div class="feed-empty">Send customers inside to begin screening…</div>
-          </div>
-        </aside>
-
-        <!-- Loading Spinner Overlay -->
-        <div id="loading-overlay" class="loading-overlay hidden" role="status" aria-live="polite">
-          <div class="spinner" aria-hidden="true"></div>
-          <span id="loading-text">Scanning transaction…</span>
-        </div>
-
-        <!-- Error Toast with Retry -->
-        <div id="error-banner" class="error-banner hidden" role="alert">
-          <span id="error-text"></span>
-          <button id="btn-retry" class="btn btn-retry" type="button">Retry</button>
-        </div>
-
-        <!-- Raycaster Hover Tooltip -->
-        <div id="arena-tooltip" class="arena-tooltip hidden" role="tooltip"></div>
-
-        <!-- Bottom Overlay Controls Dock -->
-        <div class="hud-bottom">
-          <div class="controls-bar">
-            <button id="btn-view-toggle" class="btn btn-gold hidden" type="button">
-              🏛 Exterior
-            </button>
-            <button id="btn-throw-fraud" class="btn btn-fraud" type="button" title="Send a fraud customer through the entrance doors to the reception desk">
-              + Fraud
-            </button>
-            <button id="btn-throw-normal" class="btn btn-normal" type="button" title="Send a normal customer to receive cash from the receptionist">
-              + Normal
-            </button>
-            <button id="btn-burst-5" class="btn btn-burst" type="button" title="Send 5 mixed customers simultaneously through the bank entrance">
-              🔥 Burst ×5
-            </button>
-            <button id="btn-stream-toggle" class="btn btn-belt" type="button" aria-pressed="false">
-              ⚡ Live Stream
-            </button>
-            <button id="btn-toggle-builder" class="btn btn-ghost" type="button" aria-expanded="false"
-              aria-controls="builder-drawer">
-              Custom Tx
-            </button>
-            <button id="btn-toggle-paste" class="btn btn-ghost" type="button" aria-expanded="false"
-              aria-controls="paste-drawer">
-              Batch Paste
-            </button>
-            <button id="btn-reset-view" class="btn btn-ghost" type="button">
-              Reset view
-            </button>
-            <button id="btn-auto-rotate" class="btn btn-ghost" type="button" aria-pressed="false">
-              Auto-rotate: Off
-            </button>
-            <button id="btn-sound-toggle" class="btn btn-ghost btn-toggle-on" type="button" aria-pressed="true">
-              🔊 Sound: On
-            </button>
-            <button id="btn-voice-toggle" class="btn btn-ghost btn-toggle-on" type="button" aria-pressed="true">
-              🗣 Voice: On
-            </button>
-
-            <div class="strictness-wrap">
-              <label for="strictness-slider">
-                Strictness: <strong id="strictness-value">0.50</strong>
-              </label>
-              <input id="strictness-slider" type="range" min="0.01" max="0.99" step="0.01" value="0.50"
-                aria-label="Decision threshold strictness from 0.01 to 0.99" />
-            </div>
-          </div>
-
-          <!-- Active Card Readout -->
-          <div class="card-meta-bar">
-            <span id="card-status">Outside Banque Européenne — click the brass entrance doors to walk inside.</span>
-            <span class="controls-hint">Click doors: enter · Drag: 360° look · Right-drag: pan · Scroll: zoom · Click receptionist: inspect · Esc: exit</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Docked Input Drawers BELOW the 3D Bank (never cover receptionists or walking customers!) -->
-      <div class="external-drawers">
-        <!-- Collapsible Custom Transaction Builder Drawer (Option 1) -->
-        <div id="builder-drawer" class="builder-drawer hidden">
-          <div class="builder-header">
-            <span class="builder-note">
-              Build a real 30-feature transaction using <strong>Amount</strong>, <strong>Time</strong>, and the
-              <strong>top 6 PCA fraud signals</strong> (remaining 22 <code>V</code> features use real normal-class
-              medians).
-            </span>
-            <div class="builder-presets">
-              <button id="btn-preset-normal" class="btn btn-preset preset-normal" type="button">Normal</button>
-              <button id="btn-preset-borderline" class="btn btn-preset preset-border" type="button">Borderline
-                (Split)</button>
-              <button id="btn-preset-highrisk" class="btn btn-preset preset-fraud" type="button">High Risk</button>
-              <button id="btn-preset-from-card" class="btn btn-preset" type="button">Copy last customer</button>
-              <button id="btn-close-builder" class="btn btn-preset btn-close-drawer" type="button" aria-label="Close Custom Tx drawer">✕ Close</button>
-            </div>
-          </div>
-
-          <div class="builder-top-inputs">
-            <label class="builder-field">
-              <span>Amount ($)</span>
-              <input id="tx-amount" type="number" min="0" max="26000" step="0.01" value="45.00" />
-            </label>
-
-            <div class="builder-field builder-time-field">
-              <span>Time: <strong id="tx-time-readout">12:00 PM (43,200s)</strong></span>
-              <div class="time-picker-row">
-                <select id="tx-hour" aria-label="Hour">
-                  <option value="12" selected>12</option>
-                  <option value="1">1</option>
-                  <option value="2">2</option>
-                  <option value="3">3</option>
-                  <option value="4">4</option>
-                  <option value="5">5</option>
-                  <option value="6">6</option>
-                  <option value="7">7</option>
-                  <option value="8">8</option>
-                  <option value="9">9</option>
-                  <option value="10">10</option>
-                  <option value="11">11</option>
-                </select>
-                <span class="time-colon">:</span>
-                <input id="tx-minute" type="number" min="0" max="59" step="1" value="00" aria-label="Minute" />
-                <select id="tx-ampm" aria-label="AM or PM">
-                  <option value="AM">AM</option>
-                  <option value="PM" selected>PM</option>
-                </select>
-              </div>
-            </div>
-
-            <button id="btn-score-custom" class="btn btn-primary" type="button">Send Customer</button>
-          </div>
-
-          <div class="builder-sliders-grid">
-            <div class="pca-slider-card">
-              <div class="pca-slider-head">
-                <label for="slider-v17">V17 <small>(|r|=0.33)</small></label>
-                <strong id="val-v17">-0.1</strong>
-              </div>
-              <input id="slider-v17" type="range" min="-16" max="3" step="0.1" value="-0.1" />
-              <div class="pca-slider-scale"><span>← Fraud anomaly</span><span>Normal ≈ 0 →</span></div>
-            </div>
-
-            <div class="pca-slider-card">
-              <div class="pca-slider-head">
-                <label for="slider-v14">V14 <small>(|r|=0.30)</small></label>
-                <strong id="val-v14">0.1</strong>
-              </div>
-              <input id="slider-v14" type="range" min="-15" max="3" step="0.1" value="0.1" />
-              <div class="pca-slider-scale"><span>← Fraud anomaly</span><span>Normal ≈ 0 →</span></div>
-            </div>
-
-            <div class="pca-slider-card">
-              <div class="pca-slider-head">
-                <label for="slider-v12">V12 <small>(|r|=0.26)</small></label>
-                <strong id="val-v12">0.1</strong>
-              </div>
-              <input id="slider-v12" type="range" min="-15" max="3" step="0.1" value="0.1" />
-              <div class="pca-slider-scale"><span>← Fraud anomaly</span><span>Normal ≈ 0 →</span></div>
-            </div>
-
-            <div class="pca-slider-card">
-              <div class="pca-slider-head">
-                <label for="slider-v10">V10 <small>(|r|=0.22)</small></label>
-                <strong id="val-v10">-0.1</strong>
-              </div>
-              <input id="slider-v10" type="range" min="-15" max="3" step="0.1" value="-0.1" />
-              <div class="pca-slider-scale"><span>← Fraud anomaly</span><span>Normal ≈ 0 →</span></div>
-            </div>
-
-            <div class="pca-slider-card">
-              <div class="pca-slider-head">
-                <label for="slider-v16">V16 <small>(|r|=0.20)</small></label>
-                <strong id="val-v16">0.1</strong>
-              </div>
-              <input id="slider-v16" type="range" min="-12" max="3" step="0.1" value="0.1" />
-              <div class="pca-slider-scale"><span>← Fraud anomaly</span><span>Normal ≈ 0 →</span></div>
-            </div>
-
-            <div class="pca-slider-card">
-              <div class="pca-slider-head">
-                <label for="slider-v3">V3 <small>(|r|=0.19)</small></label>
-                <strong id="val-v3">0.2</strong>
-              </div>
-              <input id="slider-v3" type="range" min="-16" max="3" step="0.1" value="0.2" />
-              <div class="pca-slider-scale"><span>← Fraud anomaly</span><span>Normal ≈ 0 →</span></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Collapsible Batch / List Input Drawer -->
-        <div id="paste-drawer" class="paste-drawer hidden">
-          <div class="paste-header">
-            <label for="features-textarea">Enter <strong>list format</strong> of 30 raw values <code>[Time, V1..V28, Amount]</code> — single <code>[...]</code>, multiple <code>[...]</code> lines, <code>[[...], [...]]</code>, tuples <code>(...)</code>, vertical list (30 lines), or <code>FRAUD 1: [...]</code>:</label>
-            <button id="btn-close-paste" class="btn btn-preset btn-close-drawer" type="button" aria-label="Close Batch Paste drawer">✕ Close</button>
-          </div>
-          <div class="paste-row">
-            <textarea id="features-textarea" rows="3" spellcheck="false"
-              placeholder="[56428, -5.4588, ..., 23.73]&#10;[41253, 0.0776, ..., 246.65]&#10;or FRAUD 1: [56428, ..., 23.73]"></textarea>
-            <button id="btn-analyze" class="btn btn-primary" type="button">Launch Batch</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Below the Canvas: Deployed Metrics Table & Key Differences -->
-    <main class="details-shell">
-      <section class="panel-card" aria-labelledby="metrics-heading">
-        <div class="panel-head">
-          <div>
-            <h2 id="metrics-heading">Deployed Model Comparison (from <code>metrics.json</code>)</h2>
-          </div>
-          <label class="toggle-all">
-            <input id="chk-show-all" type="checkbox" />
-            <span>Show all 21 benchmarked models</span>
-          </label>
-        </div>
-
-        <div class="table-wrap">
-          <table class="metrics-table">
-            <thead>
-              <tr>
-                <th>Model</th>
-                <th>Paper</th>
-                <th>Strategy</th>
-                <th class="num">Precision</th>
-                <th class="num">Recall</th>
-                <th class="num">F1</th>
-                <th class="num">Specificity</th>
-                <th class="num">ROC-AUC</th>
-                <th class="num">PR-AUC</th>
-                <th class="num">CPU ms</th>
-                <th class="num">GPU ms</th>
-                <th class="num">Size (MB)</th>
-              </tr>
-            </thead>
-            <tbody id="metrics-tbody"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="panel-card" aria-labelledby="diff-heading">
-        <div class="panel-head">
-          <div>
-            <h2 id="diff-heading">Key Differences Between Both IEEE Access Papers</h2>
-            <p class="panel-sub">
-              Citations: <strong>Jemai et al., <em>IEEE Access</em> (2024)</strong> &amp;
-              <strong>Mienye &amp; Sun, <em>IEEE Access</em> (2023)</strong> ·
-              Dataset: Kaggle ULB (<code>mlg-ulb/creditcardfraud</code>)
-            </p>
-          </div>
-        </div>
-
-        <div class="diff-grid">
-          <article class="diff-card accent-a">
-            <h3>The Bank Guard — Paper A</h3>
+<dialog id="sheet" aria-label="Full comparison"><div class="inner"><button id="sheet-close">Close</button><div id="sheet-body">
+  <section><h3>How the two papers differ</h3><p class="sub">Jemai et al., <em>IEEE Access</em> (2024) and Mienye &amp; Sun, <em>IEEE Access</em> (2023). Data: Kaggle ULB credit card fraud set.</p><div class="pair papers">
+<article class="diff-card accent-a">
+            <h3>Model A: Random Forest</h3>
             <p class="citation">Jemai et al., <em>IEEE Access</em>, 2024</p>
             <ul>
               <li><strong>Data handling:</strong> Tests ROS, RUS, and SMOTE strictly on training folds (never
@@ -343,9 +67,8 @@
                 (<code>0.339</code>) at threshold <code>0.5</code> on real <code>0.173%</code> fraud prevalence.</li>
             </ul>
           </article>
-
-          <article class="diff-card accent-b">
-            <h3>The Neural Sentinel — Paper B</h3>
+<article class="diff-card accent-b">
+            <h3>Model B: LSTM + GRU stack</h3>
             <p class="citation">Mienye &amp; Sun, <em>IEEE Access</em>, 2023</p>
             <ul>
               <li><strong>Data handling:</strong> Applies <strong>SMOTE-ENN</strong> (SMOTE + ENN noise cleaning,
@@ -367,16 +90,10 @@
                 in the original study.</li>
             </ul>
           </article>
-        </div>
-      </section>
-    </main>
+  </div></section>
+</div></div><p class="credits">Cars by Comrade1280 (Sketchfab), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, changed. People: Microsoft Rocketbox. Night sky: Poly Haven.</p>
+</dialog>
 
-    <footer class="footer">
-      Banque Européenne 3D · Credit Card Fraud Detection Comparison
-    </footer>
-  </div>
-
-  <script type="module" src="./app.js?v=clock12"></script>
-</body>
-
-</html>
+<div id="load"><b>Banque Européenne</b><span id="loadt" role="status">Opening the bank</span><i id="loadi"><i id="loadb"></i></i></div>
+<script type="module" src="./app.js"></script>
+</body></html>

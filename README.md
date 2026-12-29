@@ -41,7 +41,7 @@ api/                   # Pure JS inference engine + Vercel Serverless Functions 
 scripts/
   fetch_assets.mjs     # Build-time asset fetcher for Vercel deployments
 hf_space/              # Local/Gradio app (app.py, requirements.txt, README.md, sample_transactions.json)
-frontend/              # Three.js 3D "Banque Européenne 3D" (index.html, style.css, app.js, api.js, inference.js, weights.js, metrics.json, sample_transactions.json, README.md)
+frontend/              # Three.js 3D "Banque Européenne 3D" (index.html, style.css, app.js, bank.js, street.js, compare.js, data.js, audio.js, api.js, inference.js, weights.js, metrics.json, sample_transactions.json, bank/ 3D models and textures, README.md)
 push_to_hub.py         # Selects Paper A val-F1 winner, builds test-only samples, uploads both HF model repos
 deploy_space.py        # Creates/uploads Gradio Space (clean fallback on HF 402 free-tier refusal)
 deploy_frontend.py     # Creates/uploads free standalone HF Static Space (ccfd-3d-frontend)
@@ -72,7 +72,7 @@ python test_api.py http://127.0.0.1:7860   # Verify /samples & /predict endpoint
 # Phase 3 — Weight Export & Local Banque Européenne 3D Bank Lobby
 python src/export_weights.py        # Export exact JS weights (verified max_abs_diff = 5.4e-07)
 cd frontend
-python -m http.server 8000          # Open http://127.0.0.1:8000 (auto-uses local Gradio :7860)
+python -m http.server 8000          # Open http://127.0.0.1:8000 (scores in the browser; add ?api=gradio to use local Gradio :7860)
 
 # Security Check
 cd ..
