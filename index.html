@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Banque Européenne: two fraud models, one bank</title>
+<meta name="description" content="A 3D bank where two credit card fraud detection models from IEEE Access papers score the same customers, live in the browser.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f2a22'/%3E%3Cpath d='M5 12 16 5l11 7v2H5zM8 16h3v8H8zm6.500 0h3v8h-3zM21 16h3v8h-3zM5 25h22v2H5z' fill='%23d9b46a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body>
+<main id="stage">
+  <div id="view" role="img" aria-label="3D bank: entrance, fraud desk with two model gauges, and a results vault"></div><div id="shade"></div>
+  <header class="top"><h1>Banque Européenne</h1><nav aria-label="Rooms"><button id="go-ext" aria-pressed="true">Entrance</button><button id="go-desk" aria-pressed="false">Fraud desk</button><button id="go-vault" aria-pressed="false">Results vault</button><button id="go-all">Full comparison</button><button id="snd" aria-pressed="true">Sound on</button></nav></header>
+  <p id="turn"><span class="keys">Arrow keys or </span>drag to look around</p><div id="say" role="status" aria-live="polite"></div>
+  <footer>
+    <div id="b-ext" class="bar"><div class="row"><button id="enter" class="main">Step inside</button><button id="tour">Take the 2-minute tour</button></div></div>
+    <div id="b-desk" class="stack" hidden>
+      <div class="bar"><div class="row" id="who"></div><label class="cut" for="cut">Fraud cut-off<input id="cut" type="range" min="0.02" max="0.98" step="0.01" value="0.5"><output id="cutv">0.50</output></label></div>
+      <div class="row tools" id="tools"><button id="why" class="main" hidden>Why was it stopped?</button><button id="stream" aria-pressed="false">Live stream</button><button id="more" aria-expanded="false" aria-controls="tools">Tools</button><button id="five">Send five</button><button id="o-build" aria-expanded="false" aria-controls="panel">Build a transaction</button><button id="o-paste" aria-expanded="false" aria-controls="panel">Paste a list</button><button id="o-log" aria-expanded="false" aria-controls="panel">Desk log</button></div>
+      <p class="note" id="n-desk"></p>
+    </div>
+    <div id="b-vault" class="stack" hidden><div class="row"><button id="v-0" aria-pressed="true">Frauds caught</button><button id="v-1" aria-pressed="false">Innocent customers stopped</button><button id="v-2" aria-pressed="false">Model B without resampling</button></div><p class="note" id="n-vault"></p></div>
+  </footer>
+</main>
+
+<aside id="panel" aria-label="Desk tools" hidden>
+  <button id="close">Close</button>
+  <section id="p-build" hidden>
+    <h2 tabindex="-1">Build a transaction</h2>
+    <p>Set the amount, the time and the six features most linked to fraud. The scores update as you move them.</p>
+    <div class="row wrap"><button data-preset="normal">Everyday</button><button data-preset="borderline">Borderline</button><button data-preset="highrisk">High risk</button><button id="copy" disabled>Copy last customer</button></div>
+    <form id="build-form">
+      <div class="two"><label>Amount ($)<input id="amt" type="number" min="0" max="26000" step="any" required></label><label>Time<input id="time" type="time" required></label></div>
+      <div id="signals"></div><p class="hint">Far below zero is unusual. Normal cards sit near 0.</p>
+      <div class="two scores"><div>Model A<b id="pre-a"></b><span id="pre-at"></span></div><div>Model B<b id="pre-b"></b><span id="pre-bt"></span></div></div>
+      <button class="main">Send this customer</button>
+    </form>
+  </section>
+  <section id="p-paste" hidden>
+    <h2 tabindex="-1">Paste a list</h2>
+    <form id="paste-form"><label>One transaction per line: 30 numbers each, in the order Time, V1 to V28, Amount. Start a line with "FRAUD 1:" or "NORMAL 1:" if you know the truth.<textarea id="rows" rows="10" spellcheck="false" placeholder="FRAUD 1: 56428, -5.4588, ..., 23.73"></textarea></label>
+    <p id="paste-err" role="alert"></p><p id="paste-ok" role="status"></p><button class="main">Send them in</button></form>
+  </section>
+  <section id="p-log" hidden>
+    <h2 tabindex="-1">Desk log</h2><p id="empty">No customers yet. Everyone you send to the desk is listed here.</p>
+    <table id="tally" hidden><thead><tr><th></th><th>Caught</th><th>Missed</th><th>Wrongly stopped</th></tr></thead><tbody><tr><th>Model A</th><td id="t-a-caught"></td><td id="t-a-missed"></td><td id="t-a-wrong"></td></tr><tr><th>Model B</th><td id="t-b-caught"></td><td id="t-b-missed"></td><td id="t-b-wrong"></td></tr></tbody></table>
+    <div id="rows-log"></div><button id="reset" hidden>Clear the log</button>
+  </section>
+</aside>
+
+<dialog id="sheet" aria-label="Full comparison"><div class="inner"><button id="sheet-close">Close</button><div id="sheet-body">
+  <section><h3>How the two papers differ</h3><p class="sub">Jemai et al., <em>IEEE Access</em> (2024) and Mienye &amp; Sun, <em>IEEE Access</em> (2023). Data: Kaggle ULB credit card fraud set.</p><div class="pair papers">
+<article class="diff-card accent-a">
+            <h3>Model A: Random Forest</h3>
+            <p class="citation">Jemai et al., <em>IEEE Access</em>, 2024</p>
+            <ul>
+              <li><strong>Data handling:</strong> Tests ROS, RUS, and SMOTE strictly on training folds (never
+                validation/test). <code>StandardScaler</code> on <code>Time</code> &amp; <code>Amount</code> only. Best
+                validation F1 came from <strong>SMOTE</strong>.</li>
+              <li><strong>Architecture:</strong> Deployed winner is a shallow <code>RandomForestClassifier</code>
+                (<code>n_estimators=5, max_depth=3, max_samples=0.2, max_features=0.3</code>) alongside GaussianNB and
+                shallow XGBoost baselines.</li>
+              <li><strong>Compute cost:</strong> Trains in seconds on CPU, tiny <strong>~0.009 MB</strong> model
+                artifact, fast CPU inference (~0.019 ms/sample batch).</li>
+              <li><strong>Strengths:</strong> Ultra-lightweight, interpretable tree splits, solid recall
+                (<code>0.838</code>) with zero GPU needed.</li>
+              <li><strong>Limitations:</strong> Shallow depth caps precision (<code>0.212</code>) and F1
+                (<code>0.339</code>) at threshold <code>0.5</code> on real <code>0.173%</code> fraud prevalence.</li>
+            </ul>
+          </article>
+<article class="diff-card accent-b">
+            <h3>Model B: LSTM + GRU stack</h3>
+            <p class="citation">Mienye &amp; Sun, <em>IEEE Access</em>, 2023</p>
+            <ul>
+              <li><strong>Data handling:</strong> Applies <strong>SMOTE-ENN</strong> (SMOTE + ENN noise cleaning,
+                <code>n_neighbors=3, sampling_strategy="all"</code>) strictly to the training split (removed 332 noisy
+                majority points: <code>198,688</code> legit / <code>199,020</code> fraud).
+              </li>
+              <li><strong>Architecture:</strong> Reshapes 30 tabular features as a <code>(30, 1)</code> sequence feeding
+                PyTorch <code>LSTM(64)</code> and <code>GRU(64)</code> base learners, stacked via 10-fold OOF
+                probabilities into an <code>MLP(16,)</code> meta-learner.</li>
+              <li><strong>Compute cost:</strong> Requires CUDA for fast 10-fold × 10-epoch OOF training (~19 min on RTX
+                4050 for both regimes), <strong>~0.129 MB</strong> combined artifact size, ~2× slower CPU batch
+                inference than shallow RF.</li>
+              <li><strong>Strengths:</strong> Stacking beats both individual base learners on precision &amp; F1;
+                achieves <code>0.824</code> recall and <code>0.998</code> specificity under SMOTE-ENN (and
+                <code>0.841</code> F1 when trained raw).
+              </li>
+              <li><strong>Limitations:</strong> Ordering PCA features <code>V1..V28</code> as a sequence is artificial;
+                gap vs. the paper’s reported <code>1.000</code> AUC suggests likely resampling-before-splitting leakage
+                in the original study.</li>
+            </ul>
+          </article>
+  </div></section>
+</div></div><p class="credits">Cars by Comrade1280 (Sketchfab), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, changed. People: Microsoft Rocketbox. Night sky: Poly Haven.</p>
+</dialog>
+
+<div id="load"><b>Banque Européenne</b><span id="loadt" role="status">Opening the bank</span><i id="loadi"><i id="loadb"></i></i></div>
+<script type="module" src="./app.js"></script>
+</body></html>
