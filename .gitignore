@@ -6,3 +6,5 @@ __pycache__/
 .pytest_cache/
 .vscode/
 .DS_Store
+_backup_old_frontend/
+_sarah_ui_preview/

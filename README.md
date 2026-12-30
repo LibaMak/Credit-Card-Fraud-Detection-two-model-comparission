@@ -17,31 +17,40 @@ A reproducible, leakage-free comparison of two *IEEE Access* credit card fraud d
 | **Model B Repository (HF Hub)** | https://huggingface.co/LibaMaknojia/ccfd-paper-b | Public PyTorch stack (`lstm.pt`, `gru.pt`, `meta_mlp.joblib`, `models.py` + model card) |
 | **Gradio Space URL (Placeholder)** | `https://libamaknojia-ccfd-comparison.hf.space` | *HF requires a PRO plan (`402 Payment Required`) for `cpu-basic` Gradio Spaces; local Gradio runs at `http://127.0.0.1:7860`* |
 
-## Key Results Snapshot (Untouched 15% Test Set: 42,722 Rows, 74 Fraud, Threshold = 0.5)
-| Deployed Model | Precision | Recall | F1 | Specificity | ROC-AUC | PR-AUC | CPU ms | GPU ms | Size (MB) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **Paper A** — `RandomForest (SMOTE)` | 0.2123 | 0.8378 | 0.3388 | 0.9946 | 0.9460 | 0.7286 | 0.0194 | — | 0.0090 |
-| **Paper B** — `LSTM+GRU Stack (SMOTE-ENN)` | 0.4013 | 0.8243 | 0.5398 | 0.9979 | 0.9398 | 0.7119 | 0.0382 | 0.0040 | 0.1286 |
+## Key Results Snapshot (Untouched 15% Test Set: 42,722 Rows, 74 Fraud)
+| Model | Threshold | Precision | Recall | F1 | ROC-AUC | PR-AUC | TP / FP / FN | Test Cost (€) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Model A (Improved)** — `XGBoost Tuned` | `0.254` | **0.8955** | 0.8108 | 0.8511 | **0.9746** | 0.8458 | `60 / 7 / 14` | **€4,302** |
+| **Model B (Improved)** — `MLP (128, 64)` | `0.514` | 0.8788 | 0.7838 | 0.8286 | **0.9747** | 0.8504 | `58 / 8 / 16` | €4,572 |
+| **Chief Model C (Improved)** — `Soft-Vote` | `0.473` | **0.9355** | 0.7838 | **0.8529** | **0.9747** | **0.8516** | `58 / 4 / 16` | €4,523 |
+| Paper A Baseline — `RandomForest (SMOTE)` | `0.500` | 0.2123 | 0.8378 | 0.3388 | 0.9460 | 0.7286 | `62 / 230 / 12` | €5,626 |
+| Paper B Baseline — `LSTM+GRU (SMOTE-ENN)` | `0.500` | 0.4013 | 0.8243 | 0.5398 | 0.9398 | 0.7119 | `61 / 91 / 13` | €4,703 |
 
-For the full 21-model benchmark, published deltas, and report-ready tables, see [report_notes.md](report_notes.md), [results/comparison_with_papers.md](results/comparison_with_papers.md), and [ASSUMPTIONS.md](ASSUMPTIONS.md).
+*Browser-exported weights bundle (`weights.js`): **`0.493 MB`** combined, verified **`120/120` PASS** (`max diff ≤ 2.16e-6`) via `node parity_test.js`.*
+
+For the full 21-baseline + improved CV ablation, 95% bootstrap CIs, and report-ready tables, see [report_notes.md](report_notes.md), [results/improvement_report.md](results/improvement_report.md), [results/comparison_with_papers.md](results/comparison_with_papers.md), and [ASSUMPTIONS.md](ASSUMPTIONS.md).
 
 ## Folder Structure
 ```text
 data/                  # creditcard.csv, splits.npz, smoteenn_train.npz (gitignored)
 models/                # scaler.joblib, paper_a/ (9 models), paper_b/ (raw & smoteenn) (gitignored)
-results/               # metrics.csv, metrics.json, paper_a_cv.json, 5 PNG plots, comparison_with_papers.md
+results/               # metrics.csv, metrics.json, improved_metrics.csv, improved_ci.csv, improvement_report.md, 5 PNG plots
 src/
   data.py              # Stratified 70/15/15 split & StandardScaler (Time, Amount only)
   models.py            # PyTorch FraudLSTM & FraudGRU definitions and train/predict helpers
   paper_a.py           # Paper A: 9 models + 5-fold KFold CV on training split
-  paper_b.py           # Paper B: SMOTE-ENN cache, baselines, 10-fold OOF stacking (CUDA)
-  evaluate.py          # Unified test evaluation, CPU/GPU latency, plots, comparison report
-  export_weights.py    # Exports exact weights & test samples to ES modules (parity < 1e-5)
+  paper_b.py           # Paper B: SMOTE-ENN cache, baselines, 10-fold OOF stacking
+  evaluate.py          # Unified test evaluation, latency, plots, comparison report
+  improve.py           # 5x3 RepeatedStratifiedKFold tuning, ablations, bootstrap CIs & calibration
+  export_weights.py    # Exports baseline JS weights
+  export_improved.py   # Exports improved A/B/Chief C + baselines (0.493 MB) & z-score stats
+make_hard_cases.py     # Builds frontend/hard_cases.json from real test-split errors
+parity_test.js         # Verifies 120/120 exact Python <-> JS parity (< 1e-4)
 api/                   # Pure JS inference engine + Vercel Serverless Functions (/api/predict, /api/samples)
 scripts/
   fetch_assets.mjs     # Build-time asset fetcher for Vercel deployments
 hf_space/              # Local/Gradio app (app.py, requirements.txt, README.md, sample_transactions.json)
-frontend/              # Three.js 3D "Banque Européenne 3D" (index.html, style.css, app.js, api.js, inference.js, weights.js, metrics.json, sample_transactions.json, README.md)
+frontend/              # Rebuilt Banque Européenne 3D (bank.js, street.js, audio.js, compare.js, data.js, bank/, inference.js, weights.js, hard_cases.json)
 push_to_hub.py         # Selects Paper A val-F1 winner, builds test-only samples, uploads both HF model repos
 deploy_space.py        # Creates/uploads Gradio Space (clean fallback on HF 402 free-tier refusal)
 deploy_frontend.py     # Creates/uploads free standalone HF Static Space (ccfd-3d-frontend)
@@ -54,7 +63,7 @@ requirements.txt       # Exact versions of installed global Python packages used
 ```
 
 ## How to Run Each Script (Windows PowerShell)
-No virtual environment is required — uses the default global Python (`Python 3.11.0`, PyTorch `2.14.1+cu126` on NVIDIA RTX 4050 with automatic CPU fallback). On a fresh machine, install PyTorch with `--extra-index-url https://download.pytorch.org/whl/cu126` (or CPU wheel index) alongside `requirements.txt`.
+No virtual environment is required — uses Python `3.11.0` with automatic GPU/CPU fallback. On a fresh machine, install PyTorch alongside `requirements.txt`.
 
 ```powershell
 # Phase 1 — Data, Training, and Evaluation

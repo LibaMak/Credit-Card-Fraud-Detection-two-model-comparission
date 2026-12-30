@@ -4522,5 +4522,323 @@
         }
       }
     }
+  },
+  "improved": {
+    "note": "Part 1 improved Paper A & Paper B models trained on train+val; test set touched once. Baselines remain untouched above.",
+    "default_thresholds": {
+      "model_a": 0.2543,
+      "model_b": 0.5138,
+      "model_c": 0.4725
+    },
+    "total_weights_mb": 0.493,
+    "n_features": 30,
+    "use_extra_features": false,
+    "models": [
+      {
+        "id": "Improved_A_XGB_Tuned_Top1",
+        "role": "model_a",
+        "display_name": "Model A \u00b7 XGBoost Tuned",
+        "paper_family": "Paper A (Jemai et al., 2024)",
+        "at_0_5": {
+          "role": "A_Classical",
+          "model": "XGB_Tuned_Top1",
+          "eval_mode": "default_0.5_raw",
+          "roc_auc": 0.9745686879901849,
+          "pr_auc": 0.8458239941268648,
+          "brier": 0.00041108883181622055,
+          "threshold": 0.5,
+          "precision": 0.95,
+          "recall": 0.7702702702702703,
+          "f1": 0.8507462686567164,
+          "specificity": 0.9999296567248172,
+          "tp": 57,
+          "fp": 3,
+          "fn": 17,
+          "tn": 42645,
+          "total_cost_eur": 4534.19970703125
+        },
+        "at_tuned": {
+          "role": "A_Classical",
+          "model": "XGB_Tuned_Top1",
+          "eval_mode": "tuned_min_cost_raw",
+          "roc_auc": 0.9745686879901849,
+          "pr_auc": 0.8458239941268648,
+          "brier": 0.00041108883181622055,
+          "threshold": 0.2542651643355687,
+          "precision": 0.8955223880597015,
+          "recall": 0.8108108108108109,
+          "f1": 0.851063829787234,
+          "specificity": 0.9998358656912399,
+          "tp": 60,
+          "fp": 7,
+          "fn": 14,
+          "tn": 42641,
+          "total_cost_eur": 4301.8798828125
+        },
+        "at_max_f1": {
+          "role": "A_Classical",
+          "model": "XGB_Tuned_Top1",
+          "eval_mode": "tuned_max_f1_raw",
+          "roc_auc": 0.9745686879901849,
+          "pr_auc": 0.8458239941268648,
+          "brier": 0.00041108883181622055,
+          "threshold": 0.24176691472530365,
+          "precision": 0.8823529411764706,
+          "recall": 0.8108108108108109,
+          "f1": 0.8450704225352113,
+          "specificity": 0.9998124179328456,
+          "tp": 60,
+          "fp": 8,
+          "fn": 14,
+          "tn": 42640,
+          "total_cost_eur": 4306.8798828125
+        },
+        "brier": {
+          "role": "A_Classical",
+          "name": "XGB_Tuned_Top1",
+          "brier_oof_before": 0.00040612643863522567,
+          "brier_oof_after": 0.00038658485379963026,
+          "brier_test_before": 0.00041108883181622055,
+          "brier_test_after": 0.0004259995096229183
+        },
+        "bootstrap_ci_95": {
+          "roc_auc": {
+            "point": 0.9745686879901848,
+            "low": 0.9529298449406076,
+            "high": 0.991801079357354
+          },
+          "pr_auc": {
+            "point": 0.8458239941268648,
+            "low": 0.7615121831251724,
+            "high": 0.9201613029058108
+          },
+          "precision": {
+            "point": 0.8955223880597015,
+            "low": 0.8266521739130435,
+            "high": 0.9578768909754825
+          },
+          "recall": {
+            "point": 0.8108108108108109,
+            "low": 0.7162162162162162,
+            "high": 0.8918918918918919
+          },
+          "f1": {
+            "point": 0.851063829787234,
+            "low": 0.7851851851851852,
+            "high": 0.9065079851012808
+          },
+          "total_cost_eur": {
+            "point": 4301.8798828125,
+            "low": 1470.080792236328,
+            "high": 7907.759374999999
+          }
+        }
+      },
+      {
+        "id": "Improved_B_MLP_Raw",
+        "role": "model_b",
+        "display_name": "Model B \u00b7 MLP Neural",
+        "paper_family": "Paper B (Mienye & Sun, 2023)",
+        "at_0_5": {
+          "role": "B_Neural",
+          "model": "MLP_Raw",
+          "eval_mode": "default_0.5_raw",
+          "roc_auc": 0.9747249007589469,
+          "pr_auc": 0.8504110632406284,
+          "brier": 0.0004511240325042927,
+          "threshold": 0.5,
+          "precision": 0.8787878787878788,
+          "recall": 0.7837837837837838,
+          "f1": 0.8285714285714285,
+          "specificity": 0.9998124179328456,
+          "tp": 58,
+          "fp": 8,
+          "fn": 16,
+          "tn": 42640,
+          "total_cost_eur": 4572.2099609375
+        },
+        "at_tuned": {
+          "role": "B_Neural",
+          "model": "MLP_Raw",
+          "eval_mode": "tuned_min_cost_raw",
+          "roc_auc": 0.9747249007589469,
+          "pr_auc": 0.8504110632406284,
+          "brier": 0.0004511240325042927,
+          "threshold": 0.513767659664154,
+          "precision": 0.8787878787878788,
+          "recall": 0.7837837837837838,
+          "f1": 0.8285714285714285,
+          "specificity": 0.9998124179328456,
+          "tp": 58,
+          "fp": 8,
+          "fn": 16,
+          "tn": 42640,
+          "total_cost_eur": 4572.2099609375
+        },
+        "at_max_f1": {
+          "role": "B_Neural",
+          "model": "MLP_Raw",
+          "eval_mode": "tuned_max_f1_raw",
+          "roc_auc": 0.9747249007589469,
+          "pr_auc": 0.8504110632406284,
+          "brier": 0.0004511240325042927,
+          "threshold": 0.42963434755802155,
+          "precision": 0.8676470588235294,
+          "recall": 0.7972972972972973,
+          "f1": 0.8309859154929577,
+          "specificity": 0.9997889701744513,
+          "tp": 59,
+          "fp": 9,
+          "fn": 15,
+          "tn": 42639,
+          "total_cost_eur": 4552.31005859375
+        },
+        "brier": {
+          "role": "B_Neural",
+          "name": "MLP_Raw",
+          "brier_oof_before": 0.00043912456885908483,
+          "brier_oof_after": 0.00041740248021348387,
+          "brier_test_before": 0.0004511240325042927,
+          "brier_test_after": 0.00047536346956703567
+        },
+        "bootstrap_ci_95": {
+          "roc_auc": {
+            "point": 0.9747249007589468,
+            "low": 0.9437296178775848,
+            "high": 0.9937606703143774
+          },
+          "pr_auc": {
+            "point": 0.8504110632406284,
+            "low": 0.7694652566947332,
+            "high": 0.9200055839390108
+          },
+          "precision": {
+            "point": 0.8787878787878788,
+            "low": 0.8088084206285254,
+            "high": 0.9482977790765634
+          },
+          "recall": {
+            "point": 0.7837837837837838,
+            "low": 0.6891891891891891,
+            "high": 0.8648648648648649
+          },
+          "f1": {
+            "point": 0.8285714285714285,
+            "low": 0.7591240875912408,
+            "high": 0.8859414878532942
+          },
+          "total_cost_eur": {
+            "point": 4572.2099609375,
+            "low": 1652.4143341064453,
+            "high": 8182.192810058593
+          }
+        }
+      },
+      {
+        "id": "Improved_C_Chief_SoftVote",
+        "role": "model_c",
+        "display_name": "Model C \u00b7 Chief Soft-Vote",
+        "paper_family": "Paper A + B Ensemble (XGB + MLP + LSTM+GRU)",
+        "members": [
+          "XGB_Tuned_Top1",
+          "MLP_Raw",
+          "Neural_LSTM_GRU_Weighted"
+        ],
+        "at_0_5": {
+          "role": "C_Chief_Ensemble",
+          "model": "Chief_SoftVote",
+          "eval_mode": "default_0.5_raw",
+          "roc_auc": 0.9746643801933617,
+          "pr_auc": 0.851614074858605,
+          "brier": 0.0004348285605097315,
+          "threshold": 0.5,
+          "precision": 0.9354838709677419,
+          "recall": 0.7837837837837838,
+          "f1": 0.8529411764705881,
+          "specificity": 0.9999062089664228,
+          "tp": 58,
+          "fp": 4,
+          "fn": 16,
+          "tn": 42644,
+          "total_cost_eur": 4522.91015625
+        },
+        "at_tuned": {
+          "role": "C_Chief_Ensemble",
+          "model": "Chief_SoftVote",
+          "eval_mode": "tuned_min_cost_raw",
+          "roc_auc": 0.9746643801933617,
+          "pr_auc": 0.851614074858605,
+          "brier": 0.0004348285605097315,
+          "threshold": 0.47250000000000003,
+          "precision": 0.9354838709677419,
+          "recall": 0.7837837837837838,
+          "f1": 0.8529411764705881,
+          "specificity": 0.9999062089664228,
+          "tp": 58,
+          "fp": 4,
+          "fn": 16,
+          "tn": 42644,
+          "total_cost_eur": 4522.91015625
+        },
+        "at_max_f1": {
+          "role": "C_Chief_Ensemble",
+          "model": "Chief_SoftVote",
+          "eval_mode": "tuned_max_f1_raw",
+          "roc_auc": 0.9746643801933617,
+          "pr_auc": 0.851614074858605,
+          "brier": 0.0004348285605097315,
+          "threshold": 0.5609860698994492,
+          "precision": 0.9333333333333333,
+          "recall": 0.7567567567567568,
+          "f1": 0.835820895522388,
+          "specificity": 0.9999062089664228,
+          "tp": 56,
+          "fp": 4,
+          "fn": 18,
+          "tn": 42644,
+          "total_cost_eur": 4872.40966796875
+        },
+        "brier": {
+          "role": "C_Chief_Ensemble",
+          "name": "Chief_SoftVote",
+          "brier_oof_before": 0.00044155863680224596,
+          "brier_oof_after": 0.0004017639697768647,
+          "brier_test_before": 0.0004348285605097315,
+          "brier_test_after": 0.00045516138567938295
+        },
+        "bootstrap_ci_95": {
+          "roc_auc": {
+            "point": 0.9746643801933615,
+            "low": 0.9517777678494476,
+            "high": 0.9924744736295102
+          },
+          "pr_auc": {
+            "point": 0.851614074858605,
+            "low": 0.7725513035389221,
+            "high": 0.922260802400071
+          },
+          "precision": {
+            "point": 0.935483870967742,
+            "low": 0.8787480063795853,
+            "high": 0.984375
+          },
+          "recall": {
+            "point": 0.7837837837837838,
+            "low": 0.6891891891891891,
+            "high": 0.8652027027027025
+          },
+          "f1": {
+            "point": 0.8529411764705881,
+            "low": 0.7839488721804512,
+            "high": 0.907833655705996
+          },
+          "total_cost_eur": {
+            "point": 4522.91015625,
+            "low": 1597.288784790039,
+            "high": 8147.075976562499
+          }
+        }
+      }
+    ]
   }
 }

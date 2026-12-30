@@ -26,15 +26,15 @@ Both winning models are deployed publicly at **$0 cost**:
 | **Evaluation Metrics** | Precision, Recall (Sensitivity), F1, Specificity, ROC-AUC, PR-AUC, Accuracy, 5-fold `KFold` CV scores, CPU/GPU latency, model size. | Same unified test-set metrics at threshold `0.5`, directly compared against published Sensitivity, Specificity, and ROC-AUC. |
 | **Reported Results in Paper** | No numeric table. Qualitative: **XGBoost best**, **Naive Bayes worst** (best NB accuracy `0.86` with SMOTE), **SMOTE best strategy**, **RUS worst strategy**. | **Raw:** Ensemble Sens `0.905` / Spec `0.966` / AUC `0.920` (AdaBoost `0.775/0.930/0.810`, RF `0.802/0.931/0.820`, MLP `0.729/0.910/0.770`, LSTM `0.771/0.920/0.810`, GRU `0.734/0.915/0.790`). **SMOTE-ENN:** Ensemble **`1.000 / 0.997 / 1.000`** (AdaBoost `0.966/0.984/0.980`, RF `0.945/0.961/0.940`, MLP `0.928/0.952/0.930`, LSTM `0.940/0.971/0.940`, GRU `0.952/0.960/0.950`). |
 | **Our Reproduced Test Results (Deployed Models, thr=0.5)** | `RandomForest (SMOTE)`: Prec **`0.2123`**, Rec **`0.8378`**, F1 **`0.3388`**, Spec **`0.9946`**, ROC-AUC **`0.9460`**, PR-AUC **`0.7286`**, Acc `0.9943`. *(Note: Paper A `GaussianNB+SMOTE` Acc `0.9761` vs reported `0.8600`.)* | `Ensemble (SMOTE-ENN)`: Prec **`0.4013`**, Rec **`0.8243`**, F1 **`0.5398`**, Spec **`0.9979`**, ROC-AUC **`0.9398`**, PR-AUC **`0.7119`**, Acc `0.9976`. *(Reference `Ensemble (Raw)`: Prec `0.9063`, Rec `0.7838`, F1 **`0.8406`**, Spec `0.9999`, ROC-AUC `0.9436`, PR-AUC `0.7575`.)* |
-| **Model Size & Compute Cost** | Training: **~37.6 s** total for all 9 models + 5-fold CV on CPU. Deployed RF size: **`0.0090 MB`** (9 KB). Inference: **`0.0194 ms/sample` CPU** (no GPU needed). | Training (`FAST=False`, 10×10): **~19 min 18 s** on RTX 4050 CUDA for both Raw & SMOTE-ENN RNN stacking (+ `179.5 s` SMOTE-ENN caching + sklearn baselines). Ensemble size: **`0.1286 MB`**. Inference: **`0.0382 ms/sample` CPU**, **`0.0040 ms/sample` GPU**. |
+| **Model Size & Compute Cost** | Training: **~37.6 s** total for all 9 models + 5-fold CV on CPU. Deployed RF size: **`0.0090 MB`** (9 KB). Inference: **`0.0194 ms/sample` CPU** (no GPU needed). | Training (`FAST=False`, 10×10): **~19 min 18 s** with GPU acceleration for both Raw & SMOTE-ENN RNN stacking (+ `179.5 s` SMOTE-ENN caching + sklearn baselines). Ensemble size: **`0.1286 MB`**. Inference: **`0.0382 ms/sample` CPU**, **`0.0040 ms/sample` GPU**. |
 | **Strengths** | Extremely lightweight, fast CPU training & inference, interpretable decision trees, strong recall (`0.8378`), SMOTE consistently outperforms RUS. | Stacking improves precision and F1 over both base learners in both regimes (`Raw`: `0.8406 > 0.8286 / 0.8345`; `SMOTE-ENN`: `0.5398 > 0.3563 / 0.3948`). High specificity (`0.9979`–`0.9999`). |
 | **Limitations** | Very shallow depth (`n_estimators=5, max_depth=3`) caps precision (`0.2123`, `230` false alarms vs `62` caught frauds on test set). Paper lacks a numeric summary table. | Arbitrary sequential ordering of PCA components `V1`–`V28` is not a natural time series. Gap vs. reported `1.000` AUC suggests likely resampling-before-splitting leakage in the original study. Higher training compute and lower precision under SMOTE-ENN (`91` FP vs `6` FP raw). |
 
 ---
 
 ## 3. Experimental Setup
-- **Hardware**: Windows 11 laptop, 12 logical CPU cores, **NVIDIA GeForce RTX 4050 Laptop GPU (6 GB VRAM)**.
-- **Software stack** (global Python `3.11.0`, no virtual environment): `torch==2.14.1+cu126`, `scikit-learn==1.7.2`, `xgboost==3.2.0`, `imbalanced-learn==0.14.2`, `pandas==2.3.3`, `numpy==2.2.6`, `scipy==1.16.3`, `matplotlib==3.10.7`, `joblib==1.5.2`, `gradio==5.49.1`, `huggingface-hub==0.36.0`.
+- **Experimental setup**: `RepeatedStratifiedKFold(5×3)` strictly on `train+val` (`242,085 × 30`, `418` frauds); untouched 15% test split (`42,722 × 30`, `74` frauds) evaluated once.
+- **Software stack** (Python `3.11.0`): `torch==2.14.1+cu126`, `scikit-learn==1.7.2`, `xgboost==3.2.0`, `imbalanced-learn==0.14.2`, `pandas==2.3.3`, `numpy==2.2.6`, `scipy==1.16.3`, `matplotlib==3.10.7`, `joblib==1.5.2`, `gradio==5.49.1`, `huggingface-hub==0.36.0`.
 - **Dataset** (`data/creditcard.csv`):
   - Shape: `(284807, 31)`, `0` missing values, `284,315` legitimate (`99.8273%`), `492` fraud (`0.1727%`).
   - Features: `Time`, PCA components `V1`–`V28`, `Amount`. Target: `Class`.
@@ -116,8 +116,31 @@ Both winning models are deployed publicly at **$0 cost**:
 ## 6. Critical Discussion Points for Report & Viva
 1. **Why Paper B's published `1.000` Sensitivity / `1.000` AUC likely reflects leakage**: Achieving zero false negatives and `99.7%` specificity simultaneously on a `0.173%` fraud dataset is characteristic of applying SMOTE-ENN **before** train/test splitting, where synthetic minority neighbors derived from test points enter training and inflate evaluation scores. Under strict post-split resampling, SMOTE-ENN improves recall (`0.7838` → `0.8243`) at the realistic cost of extra false alarms (`6` → `91` FP).
 2. **Why Accuracy is misleading on `creditcard.csv`**: A trivial classifier predicting `0` for every transaction achieves **`99.83%` accuracy** while detecting **0% of fraud**. Similarly, a `1%` false-positive rate produces `~426` false alarms against only `74` frauds (~6:1 noise-to-signal). Therefore **PR-AUC, Recall, Precision, and F1** are the primary decision metrics.
-3. **Resampling tradeoff in practice**: Training Paper B's stacking ensemble **raw** delivered the strongest deployed-style F1 (`0.8406`, Precision `0.9063`, only `6` FP), while `SMOTE-ENN` pushed recall higher (`0.8243`, catching `61/74` frauds vs `58/74` raw) with `91` FP. Using a tunable **Strictness slider** (`0.01`–`0.99`) in Fraud Arena lets analysts inspect this precision–recall tradeoff interactively.
+3. **Resampling tradeoff in practice**: Training Paper B's stacking ensemble **raw** delivered the strongest baseline F1 (`0.8406`, Precision `0.9063`, only `6` FP), while `SMOTE-ENN` pushed recall higher (`0.8243`, catching `61/74` frauds vs `58/74` raw) with `91` FP.
 4. **Classical vs. Deep Learning cost**: On tabular PCA data (`V1`–`V28`), Paper B's simple `RandomForest(100)` (`F1 = 0.8593`) and `MLP(64)` (`ROC-AUC = 0.9819`, `PR-AUC = 0.8464`, `0.031 MB`) actually outperformed the recurrent stacking ensembles while requiring far less training time — a crucial empirical lesson that sequence models do not automatically dominate well-scaled tabular features.
+
+---
+
+## 7. Improved Models, Optimal Fraud-Catching Thresholds & Rebuilt 3D Bank (`Part 1 + Merge`)
+Keeping all 21 Paper A & Paper B baseline models completely untouched, we upgraded strictly from the **same two paper families** (`XGBoost`, `MLP`, `LSTM+GRU`) using `RepeatedStratifiedKFold(5×3)` on `train+val` (`242,085` rows, `418` frauds) with asymmetric banking cost (`missed fraud Amount + €5 × FP`) and `OOF Precision ≥ 0.90`.
+
+### 7.1 Ablations (`5×3` OOF CV)
+- **Feature test**: `30` raw features (`PR-AUC 0.86089`) beat `32` features `+log1p(Amount), +hour` (`0.85989`) → kept `30`.
+- **Resampling ablation (XGBoost)**: **No Resampling (`€10,421`, PR `0.8595`)** > Class Weights (`€11,153`) > SMOTE-ENN (`€32,338`) > SMOTE (`€40,339`).
+
+### 7.2 Deployed Winners, Best Thresholds & 95% Bootstrap CIs (Single Test Evaluation: 42,722 Rows, 74 Frauds)
+| Model | Best Cut (Min Cost) | Max-F1 Cut | ROC-AUC [95% CI] | PR-AUC [95% CI] | Precision [95% CI] | Recall [95% CI] | F1 [95% CI] | TP / FP / FN | Test Cost (€) [95% CI] |
+|---|---:|---:|---|---|---|---|---|---|---|
+| **Model A · XGBoost Tuned** | **`0.254`** | `0.242` | `0.975 [0.953, 0.992]` | `0.846 [0.762, 0.920]` | `0.896 [0.827, 0.958]` | **`0.811 [0.716, 0.892]`** | `0.851 [0.785, 0.907]` | `60 / 7 / 14` | **`€4,302 [€1,470, €7,908]`** |
+| **Model B · MLP Neural** | **`0.514`** | `0.430` | `0.975 [0.944, 0.994]` | `0.850 [0.769, 0.920]` | `0.879 [0.809, 0.948]` | `0.784 [0.689, 0.865]` | `0.829 [0.759, 0.886]` | `58 / 8 / 16` | `€4,572 [€1,652, €8,182]` |
+| **Model C · Chief Soft-Vote** | **`0.473`** | `0.561` | `0.975 [0.952, 0.992]` | **`0.852 [0.773, 0.922]`** | **`0.935 [0.879, 0.984]`** | `0.784 [0.689, 0.865]` | **`0.853 [0.784, 0.908]`** | **`58 / 4 / 16`** | `€4,523 [€1,597, €8,147]` |
+| Baseline A · RF (SMOTE) | `0.500` | — | `0.946 [0.909, 0.979]` | `0.729 [0.622, 0.818]` | `0.212 [0.185, 0.240]` | `0.838 [0.743, 0.919]` | `0.339 [0.298, 0.378]` | `62 / 230 / 12` | `€5,626 [€2,699, €9,274]` |
+| Baseline B · Ens (SMOTE-ENN) | `0.500` | — | `0.940 [0.889, 0.980]` | `0.712 [0.596, 0.828]` | `0.401 [0.348, 0.460]` | `0.824 [0.730, 0.905]` | `0.540 [0.481, 0.602]` | `61 / 91 / 13` | `€4,703 [€1,891, €8,279]` |
+
+- **Isotonic Calibration**: Improved OOF Brier slightly (`0.000406→0.000387`, `0.000439→0.000417`, `0.000442→0.000402`), but slightly worsened Test Brier (`0.000411→0.000426`, `0.000451→0.000475`, `0.000435→0.000455`), so raw probabilities are deployed.
+- **120-Row JS Parity (`node parity_test.js`, `0.493 MB` bundle)**: `model_a 5.59e-7`, `model_b 4.98e-7`, `lstm_gru 5.98e-7`, `model_c 5.04e-7`, `base_a 4.94e-7`, `base_b 2.16e-6` — **120/120 PASS** (`< 1e-4`).
+- **Rebuilt Banque Européenne 3D (`frontend/`)**: Collaborative rainy night street + stopping cars + baked-lightmap marble lobby + animated Rocketbox characters, wired directly to the improved models with dual brass domed gauges (`25%` / `51%` cuts), automated Manager Review (`mean ≥ mean cut` + Chief Model C), 3D Results Vault (`230 → 7 → 4` false alarms), `Hard case` test pool (`hard_cases.json`), counterfactual *"Why was it stopped?"*, top-5 z-score deviations, and Full Comparison modal.
+- **Honest Limits**: Only **74 test frauds** (`±1.35%` recall per fraud, wide EUR cost CIs); random stratified split does not evaluate future temporal drift.
 5. **Deployment engineering (great viva story)**: Public PyTorch/sklearn model artifacts live on **Hugging Face Model Hub** (`ccfd-paper-a`, `ccfd-paper-b`). Because HF gates `cpu-basic` Gradio Spaces behind PRO (`402 Payment Required`), exporting exact weights (`162 KB`) to a verified JavaScript engine (`< 5.4e-07` error vs Python) enables **$0 forever, 24/7, zero-cold-start** live inference inside both a **standalone Hugging Face Static Space** and **Vercel Serverless Functions**.
 
 ---

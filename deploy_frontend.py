@@ -42,7 +42,8 @@ def main() -> int:
             repo_id=SPACE_ID,
             repo_type="space",
             ignore_patterns=[".gitkeep", "*.tmp", ".DS_Store", "assets/**"],
-            commit_message="Deploy Banque Europeenne 3D bank lobby UI (diverse humans, cash handoff, security escort, audio & voice)",
+            delete_patterns=["assets/**", "assets_loader.js", "looktest.html"],
+            commit_message="Deploy rebuilt Banque Europeenne 3D UI wired to improved XGBoost/MLP/Chief C models",
         )
     except Exception as exc:
         print("\n[deploy_frontend] ERROR from Hugging Face:", flush=True)
