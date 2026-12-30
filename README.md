@@ -81,7 +81,7 @@ python test_api.py http://127.0.0.1:7860   # Verify /samples & /predict endpoint
 # Phase 3 — Weight Export & Local Banque Européenne 3D Bank Lobby
 python src/export_weights.py        # Export exact JS weights (verified max_abs_diff = 5.4e-07)
 cd frontend
-python -m http.server 8000          # Open http://127.0.0.1:8000 (auto-uses local Gradio :7860)
+python -m http.server 8000          # Open http://127.0.0.1:8000 (scores in the browser; add ?api=gradio to use local Gradio :7860)
 
 # Security Check
 cd ..
