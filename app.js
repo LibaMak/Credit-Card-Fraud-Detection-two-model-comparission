@@ -37,7 +37,7 @@ const mark = b => document.querySelectorAll('#who button').forEach(x => x.setAtt
 const score = c => async () => { const r = await predict(c.features, cut); return {a: r.model_a.fraud_probability, b: r.model_b.fraud_probability}; };
 function stopQueue() { job++; if (streaming) { streaming = false; $('stream').textContent = 'Live stream'; $('stream').setAttribute('aria-pressed', false); } }
 function serveOne(c, b = null) { if (!bank) return; stopQueue(); audio.unlock(); mark(b); bank.go('desk'); return bank.play(c, score(c)); }
-async function serveQueue(next) { if (!bank) return; const me = ++job; audio.unlock(); mark(null); bank.go('desk'); for (let c; me === job && (c = next());) if (!await bank.play(c, score(c), {quick: true})) break; if (me !== job) return false; stopQueue(); bank.settle(); return true; }
+async function serveQueue(next) { if (!bank) return; const me = ++job; audio.unlock(); mark(null); bank.go('desk'); await bank.serve(() => me === job ? next() : null, score); if (me !== job) return false; stopQueue(); bank.settle(); return true; }
 $('stream').onclick = () => { if (streaming) { stopQueue(); bank.stop(); bank.say('Stream stopped', 'Pick a customer, or start the stream again.'); return; } stopQueue(); streaming = true; $('stream').textContent = 'Stop stream'; $('stream').setAttribute('aria-pressed', true); serveQueue(() => pick(D.SAMPLES)); };
 $('five').onclick = () => { stopQueue(); const q = [...D.SAMPLES].sort(() => Math.random() - .5).slice(0, 5); serveQueue(() => q.shift()); };
 
