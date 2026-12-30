@@ -18,6 +18,7 @@ A Three.js (`three@0.170.0`, no build step) bank where improved *IEEE Access* cr
 ## What is inside
 - **Entrance**: a rainy night street with a wet, reflecting road and passing cars, which stop to let the visitor cross. Rain and cars are left out for visitors who ask for reduced motion. Step inside, or take a two-minute guided tour.
 - **Fraud desk**: send an honest customer, a fraud, a case where the models disagree, a fraud both models miss, or a real test-split **Hard case** (`hard_cases.json`). Launches on **Tuned** cost-optimal cuts (`A: 0.254`, `B: 0.514`, `C: 0.473`) with a manual slider override.
+- **Three windows**: three receptionists, each with their own line. In a queue (live stream, send five, pasted list) customers spread over all three and their cards are scored one after another. The people at the side windows between queues are background only: they are not scored or logged.
 - **Automated Manager Review**: when Model A and Model B disagree, the customer walks to Manager Review and the verdict is resolved by the fixed rule (`mean(pA, pB) >= mean(cutA, cutB)`) alongside Chief Model C's probability (zero human override).
 - **Fraud alarm**: when both models flag a fraud, the card is declined, a brass grille rises, beacons turn and two guards corner the fraudster.
 - **Desk tools**: live stream & send five (drawn from the 40 unbiased real test samples), hard case button, build a transaction with 3 live scores (`Model A`, `Model B`, `Chief C`), paste a list, and a desk log tracking `Model A`, `Model B`, and `Final (Policy)`.

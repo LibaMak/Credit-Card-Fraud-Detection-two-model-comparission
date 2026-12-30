@@ -112,7 +112,7 @@ function serveOne(c, b = null) { if (!bank) return; stopQueue(); audio.unlock();
 async function serveQueue(next) {
   if (!bank) return;
   const me = ++job; audio.unlock(); mark(null); bank.go('desk');
-  for (let c; me === job && (c = next());) if (!await bank.play(c, score(c), {quick: true})) break;
+  await bank.serve(() => me === job ? next() : null, score);
   if (me !== job) return false;
   stopQueue(); bank.settle(); return true;
 }
@@ -304,7 +304,7 @@ $('n-vault').textContent = `Untouched test set: ${D.META.test_rows.toLocaleStrin
 showBuild(); showCut(); showLog();
 
 try {
-  bank = await import('./bank.js?v=merged_1');
+  bank = await import('./bank.js?v=merged_3');
   Object.assign(bank.hooks, {verdict: record, sound: audio.sound, room, lost, turned: () => $('turn').classList.add('off')});
   audio.rain(!matchMedia('(prefers-reduced-motion:reduce)').matches);
   bank.setCuts(cuts.a, cuts.b, cuts.c);

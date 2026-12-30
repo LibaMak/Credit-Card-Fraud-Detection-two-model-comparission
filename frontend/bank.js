@@ -33,12 +33,12 @@ const nightSky = new RGBELoader().loadAsync('./bank/night.hdr').then(t => { t.ma
 const mgr = new THREE.LoadingManager(); 
 const gl = new GLTFLoader(mgr), tl = new THREE.TextureLoader(mgr);
 gl.register(p => { p.textureLoader = new THREE.TextureLoader(mgr); return {name: 'plain-images'}; });
-let got = 0; const model = async n => { const g = await gl.loadAsync(`./bank/${n}.glb`); $('loadb').style.width = 100 * ++got / 7 + '%'; return g; };
+let got = 0; const model = async n => { const g = await gl.loadAsync(`./bank/${n}.glb`); $('loadb').style.width = 100 * ++got / 9 + '%'; return g; };
 const pend = [], ld = u => { let t; pend.push(new Promise((ok, no) => { t = tl.load(u, ok, undefined, no); })); return t; };
 const tex = n => { const t = ld(`./bank/${n}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 const lightmap = n => { const t = ld(`./bank/lm_${n}.jpg`); t.flipY = false; t.channel = 1; t.colorSpace = THREE.SRGBColorSpace; return t; };
 const [bankG, moves, ...folk] = await Promise.all([model('bank'), fetch('./bank/moves.json').then(r => r.json()),
-  ...['teller', 'guard', 'f5', 'm13', 'm3', 'f9'].map(n => model(n)),
+  ...['teller', 'guard', 'f5', 'm13', 'm3', 'f9', 'teller2', 'teller3'].map(n => model(n)),
   document.fonts.load('40px Marcellus'), document.fonts.load('600 40px Figtree')]);
 
 // ---------- baked-light materials
@@ -105,7 +105,7 @@ const alarm = new THREE.PointLight(0xff3020, 0, 14, 1.6); alarm.position.copy(P(
 const cardLight = new THREE.PointLight(0xffd9a0, 0, 5, 2); scene.add(cardLight);
 
 // ---------- canvas helpers
-function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); draw(x, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.redraw = d => { x.clearRect(0, 0, w, h); d(x, w, h); t.needsUpdate = true; }; return t; }
+function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', {willReadFrequently: true}); draw(x, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.redraw = d => { x.clearRect(0, 0, w, h); d(x, w, h); t.needsUpdate = true; }; return t; }
 const metal = (color, roughness) => new THREE.MeshStandardMaterial({color, metalness: 1, roughness, roughnessMap: polish});
 const brass = metal('#d09a4c', .3), steel = metal('#a9afb5', .36), darkSteel = metal('#565b62', .5), blackSteel = metal('#24272b', .55);
 const brushed = new THREE.MeshPhysicalMaterial({color: '#b4b9be', metalness: 1, roughness: .38, anisotropy: .85}); // turned on a lathe: highlights stretch around the disc
@@ -171,14 +171,17 @@ class Gauge {
     this.halo = new THREE.Mesh(new THREE.TorusGeometry(.705, .012, 10, 96), new THREE.MeshBasicMaterial({color: '#d9b46a', toneMapped: false})); this.halo.position.z = .05; g.add(this.halo);
     const st = new THREE.Mesh(new THREE.CylinderGeometry(.05, .09, .36, 24), brass); st.position.y = -.76; g.add(st);
     this.n = new THREE.Group(); const s = new THREE.Shape([[-.018, -.12], [.018, -.12], [.006, .44], [-.006, .44]].map(p => new THREE.Vector2(...p))); const nd = new THREE.Mesh(new THREE.ExtrudeGeometry(s, {depth: .012, bevelEnabled: false}), new THREE.MeshStandardMaterial({color: '#141414', roughness: .3})); this.n.add(nd); const cap = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .04, 32), brass); cap.rotation.x = Math.PI / 2; this.n.add(cap); this.n.position.z = .085; this.n.castShadow = true; g.add(this.n);
-    this.draw('');
+    // The number changes many times a second, so it has its own small picture; redrawing the whole dial made the scene stutter.
+    this.num = canvasTex(320, 112, () => {}); this.num.generateMipmaps = false; this.num.minFilter = THREE.LinearFilter; const nm = new THREE.Mesh(new THREE.PlaneGeometry(.465, .163), new THREE.MeshStandardMaterial({map: this.num, roughness: .45, emissive: '#fff', emissiveMap: this.num, emissiveIntensity: .22, transparent: true})); nm.position.set(0, -.34, .062); g.add(nm);
+    this.dial(); this.draw('');
   }
-  draw(read) {
-    this.read = read; const A = v => Math.PI * (.75 + 1.5 * v);
+  draw(read) { this.read = read; this.num.redraw((x, W, H) => { x.fillStyle = '#f4ecda'; x.fillRect(0, 0, W, H); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 98px Figtree'; x.fillStyle = read && this.want >= this.cut ? '#b3271b' : '#1b1712'; x.fillText(read || '–', W / 2, H / 2 + 4, W - 8); }); }
+  dial() {
+    const A = v => Math.PI * (.75 + 1.5 * v);
     this.tex.redraw((x, W) => { const c = W / 2, gc = this.cut; x.fillStyle = '#f4ecda'; x.fillRect(0, 0, W, W); x.lineWidth = 46; x.strokeStyle = '#2f7d57'; x.beginPath(); x.arc(c, c, 418, A(0), A(gc)); x.stroke(); x.strokeStyle = '#c33426'; x.beginPath(); x.arc(c, c, 418, A(gc), A(1)); x.stroke();
       x.strokeStyle = x.fillStyle = '#1b1712'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '600 50px Figtree';
       for (let i = 0; i <= 50; i++) { const a = A(i / 50), b = i % 10 === 0, r = b ? 340 : 364; x.lineWidth = b ? 9 : 4; x.beginPath(); x.moveTo(c + 388 * Math.cos(a), c + 388 * Math.sin(a)); x.lineTo(c + r * Math.cos(a), c + r * Math.sin(a)); x.stroke(); if (b) x.fillText(i * 2, c + 290 * Math.cos(a), c + 290 * Math.sin(a)); }
-      x.font = '400 92px Marcellus'; x.fillText(this.name, c, c - 118); x.font = '600 40px Figtree'; x.fillText(this.kind, c, c + 104); x.font = '700 122px Figtree'; x.fillStyle = read && this.want >= gc ? '#b3271b' : '#1b1712'; x.fillText(read || '–', c, c + 290); x.font = '600 36px Figtree'; x.fillStyle = '#5b5142'; x.fillText(`cut ${Math.round(gc * 100)}%`, c, c + 374); });
+      x.font = '400 92px Marcellus'; x.fillText(this.name, c, c - 118); x.font = '600 40px Figtree'; x.fillText(this.kind, c, c + 104); x.font = '600 36px Figtree'; x.fillStyle = '#5b5142'; x.fillText(`cut ${Math.round(gc * 100)}%`, c, c + 374); });
   }
   tick(dt) { this.v += (this.want - this.v) * Math.min(1, dt * 2.6); const q = this.live && this.v > .02 && this.v < .97 ? Math.sin(performance.now() / 40) * .006 : 0; this.n.rotation.z = Math.PI * (.75 - 1.5 * (this.v + q)); if (this.live) { const r = Math.abs(this.want - this.v) < .004 ? pct(this.want) : (this.v * 100).toFixed(1) + '%'; if (r !== this.read) this.draw(r); } }
   glow(c, i) { this.halo.material.color.set(c).multiplyScalar(i > 0 ? 2.2 : 1); }
@@ -193,9 +196,11 @@ const signal = {now: new THREE.Color('#ffc97a'), want: new THREE.Color('#ffc97a'
 const cardT = canvasTex(860, 540, () => {}), card = new THREE.Mesh(new RoundedBoxGeometry(.43, .27, .012, 4, .006), [0, 1, 2, 3, 4, 5].map(i => i === 4 || i === 5 ? new THREE.MeshPhysicalMaterial({map: cardT, roughness: .45, metalness: .3, clearcoat: 1, clearcoatRoughness: .03, emissive: '#fff', emissiveMap: cardT, emissiveIntensity: .35}) : brass)); card.visible = false; scene.add(card);
 const drawCard = (c, declined) => cardT.redraw((x, W, H) => { const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, declined ? '#8f1d14' : '#17503f'); g.addColorStop(1, declined ? '#3d0a07' : '#0b2a21'); x.fillStyle = g; x.fillRect(0, 0, W, H); x.fillStyle = '#d9b46a'; x.beginPath(); x.roundRect(64, 190, 116, 88, 14); x.fill(); x.strokeStyle = '#7d6230'; x.lineWidth = 4; for (const y of [220, 248]) { x.beginPath(); x.moveTo(64, y); x.lineTo(180, y); x.stroke(); } x.fillStyle = '#f3ead8'; x.font = '400 54px Marcellus'; x.fillText('Banque Européenne', 60, 104); x.font = '700 108px Figtree'; x.fillText(money(c.amt), 60, 430);
   if (declined) { x.save(); x.translate(W / 2, H / 2 + 10); x.rotate(-.16); x.fillStyle = '#fff4e6'; x.fillRect(-370, -78, 740, 156); x.fillStyle = '#b3271b'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 132px Figtree'; x.fillText('DECLINED', 0, 8); x.restore(); } });
-const beam = side => { const G = side < 0 ? GA : GB, a = P(side * .2, 13.5, 2.15), b = P(side * 2.5, 14.0, 2.05), m = P(side * 1.2, 13.4, 2.75); const u = {t: {value: 0}, p: {value: 0}, c: {value: new THREE.Color('#ffd28a')}};
-  const q = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 80, .018, 10), new THREE.ShaderMaterial({uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 v;uniform float t,p;uniform vec3 c;void main(){float f=.55+.45*sin(v.x*70.-t*16.);gl_FragColor=vec4(c*(1.3+f*2.2),step(v.x,p)*(.35+.65*f));}'})); q.visible = false; q.u = u; scene.add(q); return q; };
-const beams = [beam(-1), beam(1)];
+const arc = (side, x) => new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(P(x + side * .2, 13.5, 2.15), P((x + side * .2 + side * 2.5) / 2, 13.4, 2.75), P(side * 2.5, 14.0, 2.05)), 80, .018, 10);
+const beam = side => { const u = {t: {value: 0}, p: {value: 0}, c: {value: new THREE.Color('#ffd28a')}};
+  const q = new THREE.Mesh(arc(side, 0), new THREE.ShaderMaterial({uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 v;uniform float t,p;uniform vec3 c;void main(){float f=.55+.45*sin(v.x*70.-t*16.);gl_FragColor=vec4(c*(1.3+f*2.2),step(v.x,p)*(.35+.65*f));}'})); q.visible = false; q.u = u; scene.add(q); return q; };
+const beams = [beam(-1), beam(1)]; card.x = 0;
+function cardAt(x) { if (card.x === x) return; card.x = x; beams.forEach((b, i) => { b.geometry.dispose(); b.geometry = arc(i ? 1 : -1, x); }); }
 
 // ---------- fraud alarm: brass grille that rises from the counter, and a turning beacon on each gauge
 const grille = {g: new THREE.Group(), open: 0, want: 0}; { const N = 23, W = 4.1, H = 1.75, d = new THREE.Object3D();
@@ -221,7 +226,7 @@ const POSES = {
   hold: (p, k, s) => { const q = p.held; if (!q || k !== p.arm) return null; const from = p.b[k + 'UpperArm'].getWorldPosition(new THREE.Vector3()), to = q.b[(k === 'R' ? 'L' : 'R') + 'Forearm'].getWorldPosition(new THREE.Vector3()), d = to.sub(from); return [d.clone().add(new THREE.Vector3(0, -.22, 0)), d.clone().add(new THREE.Vector3(0, .12, 0))]; },
 };
 class Person {
-  constructor(g, sex, walk) { this.o = new THREE.Group(); this.o.add(g.scene); scene.add(this.o); let hip = .9; g.scene.traverse(o => { if (o.name === 'Bip01') hip = o.position.y; if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; const m = o.material; m.envMapIntensity = .85; m.metalness = 0; if (m.name.startsWith('opacity')) { m.transparent = false; m.alphaTest = .35; m.side = THREE.DoubleSide; } } });
+  constructor(g, sex, walk) { this.o = new THREE.Group(); this.o.add(g.scene); scene.add(this.o); let hip = .9; g.scene.traverse(o => { if (o.name === 'Bip01') hip = o.position.y; if (o.isMesh) { const hair = o.material.name.startsWith('opacity'); o.castShadow = !hair; if (hair) o.layers.set(1); /* the floor mirrors skip layer 1 */ o.receiveShadow = true; o.frustumCulled = false; const m = o.material; m.envMapIntensity = .85; m.metalness = 0; if (m.name.startsWith('opacity')) { m.transparent = false; m.alphaTest = .35; m.side = THREE.DoubleSide; } } });
     this.mx = new THREE.AnimationMixer(g.scene); this.c = {}; for (const [n, k] of Object.entries({walk, run: sex + '_run', idle: sex + '_idle', talk: 'm_talk', nerv: 'm_nerv'})) { const a = this.mx.clipAction(clip(k, hip)); a.sp = a.getClip().speed; if (n !== 'walk' && n !== 'run') a.setLoop(THREE.LoopPingPong); this.c[n] = a; } this.cur = null; this.play('idle', 0); this.o.visible = false; this.v = 0; this.pose = null; this.look = null; this.w = {pose: 0, look: 0, yaw: 0};
     this.b = {}; g.scene.traverse(o => { const m = /^Bip01_?(Neck|Head|Spine1|([LR])_?(UpperArm|Forearm|Hand))$/.exec(o.name.replace(/ /g, '_')); if (m) this.b[m[2] ? m[2] + m[3] : m[1]] = o; }); }
   play(n, f = .35) { if (this.cur === n) return; const a = this.c[n]; a.reset().setEffectiveWeight(1).play(); if (this.cur && f) this.c[this.cur].crossFadeTo(a, f, false); else if (this.cur) this.c[this.cur].stop(); this.cur = n; }
@@ -244,7 +249,14 @@ class Person {
 }
 const guardTwin = {scene: clone(folk[1].scene)};
 const people = {guard2: new Person(guardTwin, 'm', 'g_walk'), teller: new Person(folk[0], 'm', 'g_walk'), guard: new Person(folk[1], 'm', 'g_walk'), f5: new Person(folk[2], 'f', 'f_walk'), m13: new Person(folk[3], 'm', 'g_walk'), m3: new Person(folk[4], 'm', 'g_walk'), f9: new Person(folk[5], 'f', 'f_walk')};
-people.teller.at(0, 15.45, 0); people.teller.o.visible = true;
+people.left = new Person(folk[6], 'f', 'f_walk'); people.right = new Person(folk[7], 'f', 'f_walk');
+// Three windows at the counter, each with its own receptionist and its own line. The ropes already split the hall in three.
+const WINDOWS = [{n: 1, x: -1.4, side: -1, staff: people.left}, {n: 2, x: 0, side: 0, staff: people.teller}, {n: 3, x: 1.4, side: 1, staff: people.right}], MIDDLE = WINDOWS[1];
+for (const w of WINDOWS) { w.line = []; w.next = 0; w.staff.desk = w; w.staff.at(w.x, 15.45, 0); w.staff.o.visible = true; }
+/** Copies of the customers in other clothes, so three lines never run out of people. */
+const WALKERS = ['f5', 'm3', 'f9', 'm13']; function dressed(k, g, sex, tint) { const o = clone(g.scene); o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); if (m.material.name.startsWith('body')) m.material.color.set(tint); } }); people[k] = new Person({scene: o}, sex, sex === 'f' ? 'f_walk' : 'g_walk'); people[k].kin = g; WALKERS.push(k); }
+for (const [k, i] of [['f5', 2], ['m13', 3], ['m3', 4], ['f9', 5]]) people[k].kin = folk[i];
+for (const [k, i, sex, tint] of [['f5b', 2, 'f', '#9fb4d8'], ['m13b', 3, 'm', '#c9b48e'], ['m3b', 4, 'm', '#a9bfae'], ['f9b', 5, 'f', '#d8a9a0']]) dressed(k, folk[i], sex, tint);
 
 const vaultStuff = new THREE.Group(); scene.add(vaultStuff); const putV = (...a) => { const o = put(...a); vaultStuff.add(o); return o; };
 // ---------- vault contents: one locker per test fraud, one card per innocent customer stopped
@@ -318,31 +330,87 @@ function move(p, dt) {
 }
 const mood = {want: new THREE.Color(1, 1, 1), key: 110, alarm: 0, blink: 0}; const light = (r, g, b, k = 110, a = 0, col = '#ff3020', blink = 0) => { mood.want.setRGB(r, g, b); mood.key = k; mood.alarm = a; alarm.color.set(col); mood.blink = blink; };
 export const say = (t, s = '') => { const e = $('say'); e.textContent = t; if (s) { const q = document.createElement('span'); q.textContent = s; e.append(q); } };
-const turn = Math.PI, WALKERS = ['f5', 'm3', 'f9', 'm13']; let walker = 0;
+const turn = Math.PI;
 
-// In a queue, people walk out on their own while the next customer comes in.
+// ---------- walking to the windows and away again
+const DOOR_IN = w => [.4 + w.side * .3, 4.6], spot = (w, i) => i ? [w.side ? w.side * 1.95 : .42, 11.55 - (i - 1) * .95] : [w.x, 13.1];
+const wayIn = (w, i) => [...(w.side ? [[w.side * 1.6, 6.9], [w.side * 1.75, 9]] : [[.42, 8]]), ...(i ? [] : [spot(w, 1)]), spot(w, i)];
+const wayOut = w => w.side ? [[w.side * 2.25, 12.3], [w.side * 2.7, 10.6], [w.side * 2.5, 8.2], [w.side * 1.1, 4.8], [w.side * .7, 3.2]] : [[-.45, 11.6], [-.45, 5], [-.45, 3.2]];
+const toManager = w => [[w.x - .35, 12.3], [-4.6, 12.4], [-5.6, 13.4], [-5.75, 17.1], [-8.6, 17.1]], toSecurity = w => [[w.x + .5, 12.3], [4.6, 12.4], [5.6, 13.4], [5.85, 16.9], [8.8, 17.1]];
+/** Someone who is not in the hall yet; people whose double is in the hall come last. */
+function freeWalker() { const out = WALKERS.filter(k => !people[k].o.visible && !people[k].leaving), seen = new Set(WALKERS.filter(k => people[k].o.visible).map(k => people[k].kin)), k = out.find(k => !seen.has(people[k].kin)) || out[0]; if (!k) return null; WALKERS.push(...WALKERS.splice(WALKERS.indexOf(k), 1)); return people[k]; }
+
+// People walk out on their own while the next customer comes in.
 const holdDoors = () => { for (const d of [sL, sR]) d.userData.want = Object.values(people).some(p => p.leaving?.door === d) ? 1 : 0; };
 function leave(p, pts, speed, door, guard) { const t = p.leaving = {door}; if (guard) guard.leaving = t; const done = () => { for (const q of [p, guard]) if (q && q.leaving === t) { q.leaving = null; q.o.visible = false; q.follow = q.pose = q.look = null; } holdDoors(); }; walk(p, pts, speed).then(done, done); holdDoors(); }
 
-function clearStage(keepLeavers) {
-  run++; waits = waits.filter(w => (w.no(new Stop), false));
-  for (const k in people) { const p = people[k]; if (keepLeavers && p.leaving) continue; p.leaving = null; if (p.path) { const n = p.path.no; p.path = null; n(new Stop); } if (k !== 'teller') p.o.visible = false; p.rest = 'idle'; p.play('idle', 0); p.face = undefined; p.v = 0; p.follow = p.pose = p.look = null; }
-  people.teller.at(0, 15.45, 0); card.visible = false; beams.forEach(b => b.visible = false); cardLight.intensity = 0; slowW = 1; light(1, 1, 1); holdDoors(); grille.want = beacon.want = 0; signal.want.set('#ffc97a');
+// ---------- everyday customers at the two side windows. They are not scored; they step aside when a queue arrives.
+const crowd = {on: true, eyes: null, size: 2};
+const arrive = (q, pts, speed) => { q.here = false; walk(q.p, pts, speed, turn).then(() => { q.here = true; }, () => {}); };
+/** One place forward. Someone still on the way in first walks to the end of the old line, so nobody cuts through the ropes. */
+const moveUp = (w, q, i, speed) => arrive(q, [...(q.p.path ? q.p.path.pts.map(v => [v.x, -v.z]) : []), spot(w, i)], speed);
+function regular(w, at) { const p = freeWalker(); if (!p) return; const i = w.line.length, q = {p, here: !!at, left: 7 + Math.random() * 9}; w.line.push(q); p.regular = true; p.o.visible = true; p.rest = 'idle';
+  if (at) { p.at(...spot(w, i), turn); p.face = turn; } else { p.at(...DOOR_IN(w), turn); arrive(q, wayIn(w, i), 1.4); } p.look = w.staff; }
+crowd.tick = dt => { if (!crowd.on) return;
+  for (const w of WINDOWS) { if (!w.side) continue; const q = w.line[0]; for (const o of w.line) o.p.look = crowd.eyes || w.staff; w.staff.look = crowd.eyes || (q?.here ? q.p : null); w.staff.play(q?.here && !crowd.eyes && q.left % 6 > 1.6 ? 'talk' : 'idle');
+    if (q?.here && !crowd.eyes && (q.left -= dt) < 0) { w.line.shift(); q.p.regular = false; q.p.look = null; leave(q.p, wayOut(w), 1.4); w.line.forEach((o, i) => moveUp(w, o, i, 1.3)); w.next = 1.5 + Math.random() * 4; }
+    if ((w.next -= dt) < 0 && w.line.length < crowd.size && where === 'desk') { regular(w); w.next = 4 + Math.random() * 5; } } };
+/** The everyday customers finish and go, so all three windows are free for a queue. */
+function clearLines() { for (const w of WINDOWS) { for (const {p} of w.line) if (p.regular) { p.regular = false; p.look = null; leave(p, Math.abs(p.o.position.z) > 12.4 ? wayOut(w) : wayOut(w).slice(1), 1.6); } w.line = []; } }
+
+/** Card, beams, gauges, alarm and lights back to rest. */
+function clearDesk() {
+  card.visible = false; beams.forEach(b => b.visible = false); cardLight.intensity = 0; slowW = 1; light(1, 1, 1); grille.want = beacon.want = 0; signal.want.set('#ffc97a'); crowd.eyes = null;
   for (const g of [GA, GB]) { g.want = 0; g.live = false; g.glow('#d9b46a', 0); g.draw(''); }
 }
+function clearStage(keepLeavers) {
+  run++; waits = waits.filter(w => (w.no(new Stop), false));
+  for (const k in people) { const p = people[k]; if (p.regular || (p.leaving && (keepLeavers || p.leaving.door === undefined))) continue; p.leaving = null; if (p.path) { const n = p.path.no; p.path = null; n(new Stop); } if (!p.desk) p.o.visible = false; p.rest = 'idle'; p.play('idle', p.desk ? .3 : 0); p.face = undefined; p.v = 0; p.follow = p.pose = p.look = null; }
+  for (const w of WINDOWS) { if (w.line.some(q => !q.p.regular)) w.line = []; w.staff.o.position.copy(P(w.x, 15.45, 0)); w.staff.o.rotation.y = 0; }
+  crowd.on = true; clearDesk(); holdDoors();
+}
+const bg = q => (q.catch(() => {}), q);
 
 /**
  * One customer: walks in, both models score the card, the bank reacts.
  * c = {id, amount, features, true_label: 1 | 0 | null}; score() resolves to {a, b}.
  * Resolves true when the scene finished, false when something else replaced it.
  */
-export async function play(c, score, {quick = false} = {}) {
-  clearStage(quick); let p; for (let i = 0; i < 4 && (!p || p.leaving); i++) p = people[WALKERS[walker++ % WALKERS.length]];
-  p.leaving = null; const r = run, truth = c.true_label; pace = quick ? 1.7 : 1; faceFront();
-  const shot = (k, d) => quick || fly(k, d), scored = score(); scored.catch(() => {});
+export async function play(c, score) {
+  clearStage(); const p = freeWalker(), r = run, w = MIDDLE; pace = 1; faceFront(); const scored = score(); bg(scored);
   try {
     say(`${money(c.amount)} at the desk`, 'Both models will score the same card.'); if ((!mv || mv.dur < 3) && pos.distanceTo(SHOT.desk[0]) > .1) fly('desk', 1.8);
-    p.o.visible = true; p.at(quick ? .4 : 0, quick ? 8 : 6.4, turn); people.teller.look = p; p.look = people.teller; await walk(p, quick ? [[.4, 11.6], [0, 13.1]] : [[0, 13.1]], quick ? 1.75 : 1.55, turn); shot('verdict', 2.2); people.teller.play('talk'); await wait(.5);
+    p.o.visible = true; p.at(0, 6.4, turn); w.staff.look = p; p.look = w.staff; await walk(p, [[0, 13.1]], 1.55, turn); fly('verdict', 2.2);
+    await judge(w, p, c, scored, false); signal.want.set('#ffc97a'); return true;
+  } catch (e) { return failed(e, r); }
+}
+function failed(e, r) { if (!(e instanceof Stop) && r === run) { clearStage(); say('The models could not score this card', e.message); } return false; }
+
+/**
+ * A queue: customers spread over the three windows and wait their turn. There is one pair of models, so cards are
+ * scored one after another, going round the windows. next() returns the next customer, or nothing at the end.
+ */
+export async function serve(next, score) {
+  clearLines(); clearStage(true); crowd.on = false; const r = run; pace = 1.25; faceFront(); if ((!mv || mv.dur < 3) && pos.distanceTo(SHOT.desk[0]) > .1) fly('desk', 1.8);
+  let more = true, turnOf = 1; const busy = () => WINDOWS.some(w => w.line.length);
+  const fill = async () => { for (let k = 1; more;) {
+    const len = Math.min(...WINDOWS.map(w => w.line.length)), w = len < 2 && [0, 1, 2].map(i => WINDOWS[(k + i) % 3]).find(w => w.line.length === len), p = w && freeWalker();
+    if (p) { const c = next(); if (!c) { more = false; break; } const q = {c, p, scored: bg(score(c)())}, i = w.line.length; w.line.push(q); k = WINDOWS.indexOf(w) + 1; p.rest = 'idle'; p.o.visible = true; p.at(...DOOR_IN(w), turn); p.look = w.staff; arrive(q, wayIn(w, i), 1.7); }
+    await wait(p ? .75 : .3); } };
+  try {
+    say('Three windows are open', 'Customers line up at all three. Both models score every card.'); const filling = bg(fill());
+    while (more || busy()) {
+      const w = [0, 1, 2].map(i => WINDOWS[(turnOf + i) % 3]).find(w => w.line[0]?.here); if (!w) { await wait(.1); continue; }
+      turnOf = WINDOWS.indexOf(w) + 1; const q = w.line[0]; clearDesk(); say(`${money(q.c.amount)} at window ${w.n}`, 'Both models will score the same card.');
+      await judge(w, q.p, q.c, q.scored, true); w.line.shift(); w.staff.look = null; w.line.forEach((o, i) => moveUp(w, o, i, 1.4));
+    }
+    await filling; return true;
+  } catch (e) { return failed(e, r); }
+}
+
+/** At window w: score the card of customer p, then approve, review or stop. quick = part of a queue: no camera moves, no chase. */
+async function judge(w, p, c, scored, quick) {
+    const r = run, truth = c.true_label, staff = w.staff, shot = (k, d) => quick || fly(k, d); staff.look = p; p.look = staff; cardAt(w.x); staff.play('talk'); await wait(quick ? .3 : .5);
     const {a, b, c: pcRaw} = await scored; if (r !== run) throw new Stop;
     const pc = Number.isFinite(pcRaw) ? pcRaw : (a + b) / 2;
     // the card rises, time slows
@@ -355,51 +423,45 @@ export async function play(c, score, {quick = false} = {}) {
     const C = f => f ? '#ff4a35' : '#4fe08f';
     GA.glow(C(fa), 1.6); GB.glow(C(fb), 1.6); beams[0].u.c.value.set(C(fa)); beams[1].u.c.value.set(C(fb)); await wait(.16);
     signal.want.set(fa && fb ? '#ff2a18' : fa !== fb ? '#ffa02e' : '#4fe08f');
-    slowW = 1; cardLight.intensity = 0; if (finalBlock) drawCard({amt: c.amount}, true); else card.visible = false; beams.forEach(q => q.visible = false); people.teller.play('idle');
+    slowW = 1; cardLight.intensity = 0; if (finalBlock) drawCard({amt: c.amount}, true); else card.visible = false; beams.forEach(q => q.visible = false); staff.play('idle');
     hooks.verdict(c, {a, b, chiefProb: pc, fa, fb, fc, finalBlock, chiefBlocks, cutA, cutB, cutC, cut: cutA});
     const sc = `Model A ${pct(a)} (cut ${Math.round(cutA * 100)}%), Model B ${pct(b)} (cut ${Math.round(cutB * 100)}%).`;
     if (fa && fb) {
       light(1, .9, .87, 110, 14, '#ff3020', 1); hooks.sound('alarm');
       say(truth === 0 ? 'An innocent customer is stopped' : 'Both models say fraud', sc + (truth === 0 ? ' The cut-off is too strict.' : ' Security is on the way.'));
-      p.rest = 'nerv'; p.play('nerv'); grille.want = beacon.want = 1; sR.userData.want = 1; const g = quick && people.guard.leaving && !people.guard2.leaving ? people.guard2 : people.guard, g2 = people.guard2, bg = q => (q.catch(() => {}), q); g.leaving = null; g.at(8.2, 17.1, -turn / 2); g.o.visible = true;
-      people.teller.look = p; p.look = g; g.look = p;
+      p.rest = 'nerv'; p.play('nerv'); grille.want = beacon.want = 1; sR.userData.want = 1; while (quick && people.guard.leaving && people.guard2.leaving) await wait(.2); const g = quick && people.guard.leaving ? people.guard2 : people.guard, g2 = people.guard2; g.leaving = null; g.at(8.2, 17.1, -turn / 2); g.o.visible = true;
+      crowd.eyes = p; staff.look = p; p.look = g; g.look = p;
       if (truth !== 0 && !quick) { // the fraudster runs for the door and is cornered between two guards
-        const chase = bg(walk(g, [[5.75, 17], [5.6, 13.4], [1.1, 13], [0, 12.2], [0, 11.3]], 3.3, 0)); await wait(1.5); card.visible = false; cardLight.intensity = 0;
+        const chase = bg(walk(g, [[5.75, 17], [5.6, 13.4], [4.4, 12.4], [1.1, 12.3], [0, 12], [0, 11.3]], 3.3, 0)); await wait(1.5); card.visible = false; cardLight.intensity = 0;
         shot('desk', 1.5); await wait(.3); say('The fraudster runs for the door', sc); g2.at(0, 3.2, turn); g2.o.visible = true; g2.look = p; const block = bg(walk(g2, [[0, 8.1]], 3.1, turn)); block.then(() => { g2.pose = 'halt'; }, () => {});
         await walk(p, [[0, 9.9]], 3, 0); p.look = g2; await wait(.25); p.pose = 'surrender'; await block; await chase; g.pose = 'halt';
-        hooks.sound('caught'); say(`Caught. ${money(c.amount)} stays in the bank.`, sc); await wait(1.5); beacon.want = 0; light(1, 1, 1);
+        hooks.sound('caught'); say(`Caught. ${money(c.amount)} stays in the bank.`, sc); await wait(1.5); beacon.want = 0; crowd.eyes = null; light(1, 1, 1);
         g.pose = null; await walk(g, [[-.42, 10.35]], 1.2, 0); p.look = null; p.pose = 'cuffed'; g.held = p; g.arm = 'L'; g.pose = 'hold'; await wait(1); g2.pose = null; p.rest = 'idle';
-        g.follow = {who: p, side: -.5, back: .32}; const out = bg(walk(p, [[0, 12.2], [1, 13.1], [5.2, 13.2], [5.75, 15], [5.85, 16.9], [8.8, 17.1]], 1.25)); await wait(1.1); g2.look = null; g2.follow = {who: p, side: .1, back: 1.35};
-        await out; await wait(.9); for (const q of [p, g, g2]) { q.o.visible = false; q.follow = q.pose = q.look = null; } sR.userData.want = 0; settle(); return true;
+        g.follow = {who: p, side: -.5, back: .32}; const out = bg(walk(p, [[0, 11.8], [.8, 12.3], [4.6, 12.4], [5.6, 13.4], [5.85, 16.9], [8.8, 17.1]], 1.25)); await wait(1.1); g2.look = null; g2.follow = {who: p, side: .1, back: 1.35};
+        await out; await wait(.9); for (const q of [p, g, g2]) { q.o.visible = false; q.follow = q.pose = q.look = null; } sR.userData.want = 0; settle(); return;
       }
       bg(wait(1.2)).then(() => { card.visible = false; cardLight.intensity = 0; }, () => {});
-      await walk(g, [[5.75, 17], [5.6, 13.4], [4.6, 12.95], [.85, 12.95]], 2.6, -turn / 2); g.held = p; g.arm = 'R'; g.pose = 'hold'; await wait(.8); p.rest = 'idle'; p.play('idle'); p.look = g.look = null; shot('desk', 2.6); g.follow = {who: p, side: .5, back: .3}; const exit = [[1, 12.2], [5.2, 12.9], [5.75, 15], [5.85, 16.9], [8.8, 17.1]];
-      if (quick) { leave(p, exit, 1.4, sR, g); await wait(.5); return true; }
+      await walk(g, [[5.75, 17], [5.6, 13.4], [4.6, 12.4], [w.x + 1.5, 12.3], [w.x + .8, 12.85]], 2.6, -turn / 2); g.held = p; g.arm = 'R'; g.pose = 'hold'; await wait(.8); p.rest = 'idle'; p.play('idle'); p.look = g.look = null; shot('desk', 2.6); g.follow = {who: p, side: .5, back: .3}; const exit = toSecurity(w);
+      if (quick) { leave(p, exit, 1.4, sR, g); await wait(.4); return; }
       await walk(p, exit, 1.25); await wait(.6);
-      for (const q of [p, g]) { q.o.visible = false; q.follow = q.pose = q.look = null; } sR.userData.want = grille.want = beacon.want = 0; light(1, 1, 1);
+      for (const q of [p, g]) { q.o.visible = false; q.follow = q.pose = q.look = null; } sR.userData.want = grille.want = beacon.want = 0; crowd.eyes = null; light(1, 1, 1);
     } else if (fa !== fb) {
       light(1, 1, 1); hooks.sound('split');
       say('The models disagree — Manager Review', `${sc} Automated rule (mean ≥ mean cut) & Chief Model C ${pct(pc)}: ${chiefBlocks ? 'BLOCK' : 'APPROVE'}.` + (truth === 1 ? ' This one really was fraud.' : truth === 0 ? ' This customer was honest.' : ''));
-      sL.userData.want = 1; hooks.sound('door'); await wait(1.6); if (quick) { leave(p, [[-5.6, 12.9], [-5.75, 17.1], [-8.6, 17.1]], 1.6, sL); await wait(.3); return true; } shot('desk', 2.6); await walk(p, [[-5.6, 12.9], [-5.75, 17.1], [-8.6, 17.1]], 1.6); p.o.visible = false; sL.userData.want = 0; light(1, 1, 1);
+      sL.userData.want = 1; hooks.sound('door'); await wait(1.6); if (quick) { leave(p, toManager(w), 1.6, sL); await wait(.3); return; } shot('desk', 2.6); await walk(p, toManager(w), 1.6); p.o.visible = false; sL.userData.want = 0; light(1, 1, 1);
     } else {
       light(1, 1, 1); hooks.sound('ok'); say('Approved by both', sc); await wait(quick ? 1.3 : 2);
-      if (quick) { leave(p, [[-.45, 11.6], [-.45, 5]], 1.7); if (truth === 1) { light(1, .9, .87, 110, 14, '#ff3020'); hooks.sound('missed'); say(`That was fraud. ${money(c.amount)} is gone.`, sc + ' Neither model saw it, so no alarm rang.'); await wait(2.2); } return true; } shot('desk', 2.4);
-      const w = walk(p, [[0, 5]], 1.6); w.catch(() => {});
-      if (truth === 1) { await wait(1.6); light(1, .9, .87, 110, 14, '#ff3020'); hooks.sound('missed'); say(`That was fraud. ${money(c.amount)} is gone.`, sc + ' Neither model saw it, so no alarm rang.'); await w; await wait(1.2); light(1, 1, 1); } else await w;
+      if (quick) { leave(p, wayOut(w), 1.6); if (truth === 1) { light(1, .9, .87, 110, 14, '#ff3020'); hooks.sound('missed'); say(`That was fraud. ${money(c.amount)} is gone.`, sc + ' Neither model saw it, so no alarm rang.'); await wait(2.2); } return; } shot('desk', 2.4);
+      const out = bg(walk(p, wayOut(w), 1.6));
+      if (truth === 1) { await wait(1.6); light(1, .9, .87, 110, 14, '#ff3020'); hooks.sound('missed'); say(`That was fraud. ${money(c.amount)} is gone.`, sc + ' Neither model saw it, so no alarm rang.'); await out; await wait(1.2); light(1, 1, 1); } else await out;
       p.o.visible = false;
     }
-    signal.want.set('#ffc97a'); return true;
-  } catch (e) {
-    if (e instanceof Stop) return false;
-    if (r === run) { clearStage(); say('The models could not score this card', e.message); }
-    return false;
-  }
 }
 export const stop = clearStage;
 export function setCuts(a, b, c = (a + b) / 2) {
   cutA = a; cutB = b; cutC = c;
   GA.cut = a; GB.cut = b;
-  GA.draw(GA.read); GB.draw(GB.read);
+  for (const g of [GA, GB]) { g.dial(); g.draw(g.read); }
 }
 export function setCut(v) { setCuts(v, v, v); }
 
@@ -436,7 +498,7 @@ export async function go(k) {
   if (me === trip) frontDoors(0);
 }
 /** After the last customer of a queue: alarm off, grille down, lights back to normal. */
-export function settle() { grille.want = beacon.want = 0; signal.want.set('#ffc97a'); light(1, 1, 1); }
+export function settle() { crowd.on = true; grille.want = beacon.want = 0; signal.want.set('#ffc97a'); light(1, 1, 1); }
 
 // ---------- loop
 const v3 = new THREE.Vector3(), clock = new THREE.Clock(), lampM = Object.keys(cache).filter(k => /^lob(sky|warm)/.test(k)).map(k => [cache[k], cache[k].emissiveIntensity]);
@@ -444,8 +506,8 @@ function step(dt) {
   slow += (slowW - slow) * Math.min(1, dt * 6); const sdt = dt * slow * pace; now += sdt;
   for (const w of waits.filter(w => w.t <= now)) { waits.splice(waits.indexOf(w), 1); w.r === run ? w.ok() : w.no(new Stop); }
   for (const k in people) { const p = people[k]; if (!p.o.visible) continue; move(p, sdt); p.mx.update(sdt); p.finish(sdt); }
-  GA.tick(dt); GB.tick(dt); grille.tick(dt); beacon.tick(dt); signal.tick(dt); for (const b of beams) if (b.visible) { b.u.t.value += dt; b.u.p.value = Math.min(1, b.u.p.value + dt * 1.1); }
-  if (card.visible) { card.up = Math.min(1, card.up + dt * .9); const e = ez(card.up); card.position.copy(P(0, 13.42, 1.3 + .85 * e)); card.rotation.set(-.06, (1 - e) * 5.2 + Math.sin(now * 5) * .12, 0); card.scale.setScalar(.35 + .85 * e); cardLight.position.copy(card.position); cardLight.position.z += .35; }
+  crowd.tick(sdt); GA.tick(dt); GB.tick(dt); grille.tick(dt); beacon.tick(dt); signal.tick(dt); for (const b of beams) if (b.visible) { b.u.t.value += dt; b.u.p.value = Math.min(1, b.u.p.value + dt * 1.1); }
+  if (card.visible) { card.up = Math.min(1, card.up + dt * .9); const e = ez(card.up); card.position.copy(P(card.x, 13.42, 1.3 + .85 * e)); card.rotation.set(-.06, (1 - e) * 5.2 + Math.sin(now * 5) * .12, 0); card.scale.setScalar(.35 + .85 * e); cardLight.position.copy(card.position); cardLight.position.z += .35; }
   const k = Math.min(1, dt * 3.2); tint.lob.value.lerp(mood.want, k); key.intensity += (mood.key - key.intensity) * k; const bl = mood.blink && !calm ? .62 + .38 * Math.sin(performance.now() / 260) : 1; alarm.intensity += (mood.alarm * bl - alarm.intensity) * Math.min(1, dt * 9); const lum = Math.min(1, tint.lob.value.g + .15); lampM.forEach(([m, e]) => m.emissiveIntensity = e * lum); scene.environmentIntensity = room_ === 'lob' ? .25 + .75 * lum : 1;
   for (const d of doors) { const u = d.userData, near = (d === dL || d === dR) && pos.z > -3 && pos.z < 6; u.open += ((near ? 1 : u.want) - u.open) * Math.min(1, dt * (near ? 5 : 2)); d.rotation.y = u.base + u.dir * u.open * 1.5; } vOpen += ((pos.z < -16.5 ? 1 : vWant) - vOpen) * Math.min(1, dt * 1.25); vd.rotation.y = ez(Math.max(0, (vOpen - .12) / .88)) * 1.95; wheel.rotation.z = -vOpen * 7;
   if (mv) { mv.t = Math.min(1, mv.t + dt / mv.dur); const e = ez(mv.t); mv.c.getPoint(e, pos); look.lerpVectors(mv.l0, mv.l1, ez(Math.min(1, mv.t * 1.15))); if (mv.t >= 1) { const d = mv.done; mv = null; d(); } }
@@ -472,9 +534,14 @@ function frame(t) { requestAnimationFrame(frame); const dt = Math.min(.1, clock.
 // The graphics driver can drop the page, mostly on small laptops.
 R.domElement.addEventListener('webglcontextlost', () => { paused = true; hooks.lost(); });
 R.shadowMap.autoUpdate = false; quality(1);
+for (const w of WINDOWS) if (w.side) { regular(w, true); w.next = 2 + Math.random() * 3; }
 requestAnimationFrame(frame);
 // Cars arrive after the bank is on screen, so they never delay the start.
 if (!calm) gl.loadAsync('./bank/cars.glb').then(async c => {
   street.addCars(c.scene); const show = v => street.cars.forEach(x => { x.o.visible = v; }); show(true);
   R.setRenderTarget(rt); const ready = R.compileAsync(scene, cam); R.setRenderTarget(null); show(false); await ready; street.ready = true;
 }).catch(e => console.warn('No cars today:', e.message));
+// Three more customers join once the bank is open.
+function upload(o) { o.traverse(m => { if (m.isMesh) for (const t of [m.material.map, m.material.normalMap]) if (t) R.initTexture(t); }); }
+for (const g of folk) if (g.scene) upload(g.scene); // the list ends with the two fonts
+for (const [k, sex] of [['f14', 'f'], ['m8', 'm'], ['m10', 'm']]) gl.loadAsync(`./bank/${k}.glb`).then(g => { upload(g.scene); people[k] = new Person(g, sex, sex === 'f' ? 'f_walk' : 'g_walk'); people[k].kin = g; WALKERS.unshift(k); }).catch(e => console.warn('Customer stays at home:', e.message));
